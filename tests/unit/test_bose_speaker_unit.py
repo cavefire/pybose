@@ -1433,3 +1433,45 @@ async def test_not_before_retry_keeps_the_request_timeout(monkeypatch):
         )
     assert excinfo.value.http_status == 408
     assert "within 0.2 seconds" in str(excinfo.value)
+
+
+class OpenedWebsocket:
+    """A websocket that is open until closed and never sends anything."""
+
+    def __init__(self):
+        self.closed = False
+        self._closed = asyncio.Event()
+
+    async def recv(self):
+        await self._closed.wait()
+        raise websockets.ConnectionClosedOK(None, None)
+
+    async def send(self, message):
+        pass
+
+    async def close(self):
+        self.closed = True
+        self._closed.set()
+
+
+@pytest.mark.asyncio
+async def test_failed_connect_closes_the_websocket(monkeypatch):
+    """A connect that fails after the socket opened must not leave it behind."""
+    bose = _make_bose()
+    websocket = OpenedWebsocket()
+
+    async def fake_connect(*args, **kwargs):
+        return websocket
+
+    async def rejected():
+        raise BoseRequestException("GET", "/system/capabilities", {}, 401, 0, "Unauthorized")
+
+    monkeypatch.setattr(websockets, "connect", fake_connect)
+    monkeypatch.setattr(bose, "get_capabilities", rejected)
+
+    with pytest.raises(BoseRequestException):
+        await asyncio.wait_for(bose.connect(), timeout=2)
+
+    assert websocket.closed
+    assert bose._receiver_task.done()
+    assert not bose.is_connected()
