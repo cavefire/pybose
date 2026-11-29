@@ -1475,3 +1475,51 @@ async def test_failed_connect_closes_the_websocket(monkeypatch):
     assert websocket.closed
     assert bose._receiver_task.done()
     assert not bose.is_connected()
+
+
+class ScriptedWebsocket:
+    """Delivers the given messages, then stays open without sending more."""
+
+    def __init__(self, messages):
+        self._messages = [json.dumps(m) for m in messages]
+        self._closed = asyncio.Event()
+
+    async def recv(self):
+        if self._messages:
+            return self._messages.pop(0)
+        await self._closed.wait()
+        raise websockets.ConnectionClosedOK(None, None)
+
+    async def close(self):
+        self._closed.set()
+
+
+@pytest.mark.asyncio
+async def test_failing_receiver_does_not_stop_the_receiver_loop(caplog):
+    """One receiver raising must not end the loop for every other receiver."""
+    bose = _make_bose()
+    notification = {"header": {"msgtype": "NOTIFY", "resource": "/audio/volume"}, "body": {}}
+    received = []
+
+    def broken(message):
+        raise AttributeError("Attribute hass is None for <entity unknown.unknown=unknown>")
+
+    def detaches_itself(message):
+        received.append(message["header"]["resource"])
+        bose.detach_receiver(self_id)
+
+    bose.attach_receiver(broken)
+    self_id = bose.attach_receiver(detaches_itself)
+    bose.attach_receiver(lambda message: received.append("last"))
+
+    bose._websocket = ScriptedWebsocket([notification, notification])
+    bose._stop_event.clear()
+    bose._receiver_task = asyncio.create_task(bose._receiver_loop())
+    with caplog.at_level(logging.ERROR):
+        await asyncio.sleep(0.05)
+
+    assert not bose._receiver_task.done()
+    assert received == ["/audio/volume", "last", "last"]
+    assert "Error in a message receiver" in caplog.text
+
+    await asyncio.wait_for(bose.disconnect(), timeout=2)

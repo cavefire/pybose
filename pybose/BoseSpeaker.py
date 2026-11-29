@@ -387,8 +387,13 @@ class BoseSpeaker:
                     _LOGGER.debug(f"Response received for reqID: {header['reqID']}")
                     self._responses.append(parsed_message)
                 else:
-                    for receiver in self._receivers.values():
-                        receiver(parsed_message)
+                    # A copy: a receiver may attach or detach receivers. One that
+                    # raises must not end the loop and with it all updates.
+                    for receiver in list(self._receivers.values()):
+                        try:
+                            receiver(parsed_message)
+                        except Exception:
+                            _LOGGER.exception("Error in a message receiver")
         except websockets.ConnectionClosed:
             if self._stop_event.is_set():
                 # Closed by disconnect(); do not treat it as a lost connection.
