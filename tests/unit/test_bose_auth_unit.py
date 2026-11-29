@@ -1,6 +1,7 @@
 # test_pybose.BoseAuth.py
 
 import json
+import logging
 import time
 import jwt
 import pytest
@@ -12,6 +13,8 @@ from pybose.BoseAuth import (
     BoseAuth,
     BoseAuthRejectedError,
     BoseAuthUnavailableError,
+    BoseLoginError,
+    BoseLoginRejectedError,
     ControlToken,
 )
 
@@ -643,3 +646,99 @@ def test_do_token_refresh_exchange_failed():
         
         with pytest.raises(ValueError, match="Failed to exchange id_token for Bose tokens"):
             auth.do_token_refresh()
+
+# --- Login diagnostics ---
+EMAIL = "someone@example.com"
+AUTHORIZE_PAGE = 'var SETTINGS = {"csrf": "csrf-1", "transId": "StateProperties=tx-1"};'
+
+
+def _response(status_code=200, text="", json_body=None, headers=None, url="https://myboseid.bose.com/x"):
+    response = MagicMock()
+    response.status_code = status_code
+    response.text = text
+    response.url = url
+    response.headers = headers or {}
+    if json_body is None:
+        response.json.side_effect = ValueError("no json")
+    else:
+        response.json.return_value = json_body
+    return response
+
+
+def _login(gets, posts):
+    auth = BoseAuth()
+    with patch.object(auth._session, "get") as mock_get, patch.object(
+        auth._session, "post"
+    ) as mock_post:
+        mock_get.side_effect = gets
+        mock_post.side_effect = posts
+        with pytest.raises(BoseLoginError) as excinfo:
+            auth.getControlToken(EMAIL, "secret-password", forceNew=True)
+    return excinfo.value
+
+
+def test_rejected_password_reports_the_sign_in_message():
+    """B2C answers a wrong password with HTTP 200; its JSON status must be read."""
+    error = _login(
+        gets=[_response(text=AUTHORIZE_PAGE), _response(text=AUTHORIZE_PAGE)],
+        posts=[
+            _response(json_body={"status": "200"}),
+            _response(json_body={"status": "400", "message": "Your password is incorrect."}),
+        ],
+    )
+
+    assert isinstance(error, BoseLoginRejectedError)
+    assert isinstance(error, BoseAuthRejectedError)
+    assert isinstance(error, ValueError)
+    assert error.step == "password"
+    assert "Your password is incorrect." in str(error)
+    assert "secret-password" not in str(error)
+
+
+def test_rejected_email_stops_before_the_password(caplog):
+    """A refused email address is reported, without the address itself."""
+    with caplog.at_level(logging.ERROR):
+        error = _login(
+            gets=[_response(text=AUTHORIZE_PAGE)],
+            posts=[
+                _response(
+                    json_body={"status": "400", "message": f"No account found for {EMAIL}."}
+                )
+            ],
+        )
+
+    assert isinstance(error, BoseLoginRejectedError)
+    assert error.step == "email"
+    assert EMAIL not in str(error)
+    assert EMAIL not in caplog.text
+
+
+def test_extra_sign_in_page_is_identified(caplog):
+    """When B2C shows another page instead of redirecting, say which (issues #126, #131)."""
+    extra_page = (
+        'var SETTINGS = {"remoteResource": "https://static.example/selfasserted-tou.html",'
+        ' "api": "SelfAsserted", "csrf": "csrf-2"};\n'
+        'var SA_FIELDS = {"AttributeFields": [{"ID": "readonlyEmail", "PRE": "'
+        + EMAIL
+        + '"}, {"ID": "termsOfUseConsent"}]};'
+    )
+    with caplog.at_level(logging.ERROR):
+        error = _login(
+            gets=[
+                _response(text=AUTHORIZE_PAGE),
+                _response(text=AUTHORIZE_PAGE),
+                _response(text=extra_page),
+            ],
+            posts=[_response(json_body={"status": "200"}), _response(json_body={"status": "200"})],
+        )
+
+    assert type(error) is BoseLoginError
+    assert error.step == "confirm"
+    assert error.page == {
+        "api": "SelfAsserted",
+        "content": "/selfasserted-tou.html",
+        "fields": ["readonlyEmail", "termsOfUseConsent"],
+    }
+    assert "termsOfUseConsent" in str(error)
+    assert EMAIL not in str(error)
+    assert EMAIL not in caplog.text
