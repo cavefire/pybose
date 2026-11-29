@@ -168,10 +168,16 @@ class BoseSpeaker:
         _LOGGER.info("WebSocket connection established.")
         self._stop_event.clear()
         self._receiver_task = asyncio.create_task(self._receiver_loop())
-        if self._subscribed_resources:
-            _LOGGER.debug("Subscribing to resources from previous session.")
-            await self.subscribe(self._subscribed_resources)
-        await self.get_capabilities()
+        try:
+            if self._subscribed_resources:
+                _LOGGER.debug("Subscribing to resources from previous session.")
+                await self.subscribe(self._subscribed_resources)
+            await self.get_capabilities()
+        except BaseException:
+            # Without this a failed connect (a rejected token, a timeout) left
+            # the socket and its receiver task running on every attempt.
+            await self.disconnect()
+            raise
         self._connected = True
 
     async def disconnect(self) -> None:
