@@ -44,6 +44,32 @@ class BoseAuthUnavailableError(BoseAuthError):
     """The Bose login service could not be reached or failed; retry later."""
 
 
+class BoseLoginError(BoseAuthError):
+    """Signing in with email and password failed.
+
+    Attributes:
+        step: The login step that failed ("authorize", "email", "password" or "confirm").
+        b2c_message: The message the Bose sign-in service gave, if any.
+        page: For an unexpected page, what identifies it: its "api", "content" and "fields".
+    """
+
+    def __init__(
+        self,
+        message: str,
+        step: str,
+        b2c_message: Optional[str] = None,
+        page: Optional[Dict[str, Any]] = None,
+    ) -> None:
+        super().__init__(message)
+        self.step = step
+        self.b2c_message = b2c_message
+        self.page = page
+
+
+class BoseLoginRejectedError(BoseLoginError, BoseAuthRejectedError):
+    """The Bose sign-in service refused the email address or the password."""
+
+
 def _auth_error_for_status(status_code: int, message: str) -> BoseAuthError:
     """Return the error matching an unsuccessful login service response."""
     # 400 (e.g. invalid_grant), 401 and 403 mean the token or credentials were
@@ -180,6 +206,8 @@ class BoseAuth:
         self._email: Optional[str] = None
         self._password: Optional[str] = None
         self._session: requests.Session = requests.Session()
+        # Why the last email/password login failed, for a meaningful error.
+        self._login_failure: Optional[Dict[str, Any]] = None
 
     def set_access_token(
         self, access_token: str, refresh_token: str, bose_person_id: str
@@ -278,6 +306,90 @@ class BoseAuth:
         _LOGGER.debug("No tx parameter found")
         return None
 
+    @staticmethod
+    def _b2c_status(response: requests.Response) -> tuple[Optional[str], Optional[str]]:
+        """Return the status and message of a B2C form submission.
+
+        B2C answers these with HTTP 200 and reports the outcome in the JSON
+        body, e.g. {"status": "400", "message": "Your password is incorrect."}.
+        """
+        try:
+            body = response.json()
+        except ValueError:
+            return None, None
+        if not isinstance(body, dict):
+            return None, None
+        status = body.get("status")
+        message = body.get("message")
+        return (
+            str(status) if isinstance(status, (str, int)) else None,
+            message if isinstance(message, str) else None,
+        )
+
+    @staticmethod
+    def _describe_b2c_page(html: str) -> Dict[str, Any]:
+        """Identify a B2C page by its API, page template and input field IDs.
+
+        Only identifiers are taken, never field values, which can hold the email.
+        """
+        page: Dict[str, Any] = {}
+        if match := re.search(r'"api"\s*:\s*"([^"]+)"', html):
+            page["api"] = match.group(1)
+        if match := re.search(r'"remoteResource"\s*:\s*"([^"]+)"', html):
+            page["content"] = urlparse(match.group(1)).path
+        if match := re.search(r"var SA_FIELDS\s*=\s*(\{.*?\});", html, re.S):
+            try:
+                fields = json.loads(match.group(1)).get("AttributeFields", [])
+                page["fields"] = [
+                    field["ID"] for field in fields if isinstance(field, dict) and "ID" in field
+                ]
+            except ValueError:
+                pass
+        return page
+
+    def _login_failed(
+        self,
+        step: str,
+        email: str,
+        b2c_message: Optional[str] = None,
+        page: Optional[Dict[str, Any]] = None,
+    ) -> None:
+        """Remember and log why the login failed, without the email address."""
+        if b2c_message:
+            b2c_message = b2c_message.replace(email, "<email>")
+        self._login_failure = {"step": step, "b2c_message": b2c_message, "page": page}
+        _LOGGER.error(
+            "Bose login failed at the %s step (sign-in service message: %s, page: %s)",
+            step,
+            b2c_message,
+            page,
+        )
+
+    def _login_error(self) -> BoseLoginError:
+        """Return the error describing the last failed login."""
+        failure = self._login_failure or {"step": "unknown"}
+        step = failure["step"]
+        b2c_message = failure.get("b2c_message")
+        page = failure.get("page")
+        if step in ("email", "password"):
+            message = f"Azure AD B2C login failed: Bose rejected the {step}"
+            if b2c_message:
+                message += f": {b2c_message}"
+            return BoseLoginRejectedError(message, step, b2c_message, page)
+        if step == "confirm":
+            return BoseLoginError(
+                "Azure AD B2C login failed: Bose showed another sign-in page "
+                f"instead of finishing the login ({page}). Sign in once at "
+                "https://www.bose.com with the same account, complete what it "
+                "asks for, and try again.",
+                step,
+                b2c_message,
+                page,
+            )
+        return BoseLoginError(
+            f"Azure AD B2C login failed at the {step} step", step, b2c_message, page
+        )
+
     def _perform_azure_login(
         self, email: str, password: str
     ) -> Optional[AzureADB2CTokenResponse]:
@@ -293,6 +405,7 @@ class BoseAuth:
         """
         # Clear session cookies to ensure clean state for new login
         self._session.cookies.clear()
+        self._login_failure = None
 
         # Configuration - using mobile app flow for Bose API compatibility
         base_url = "https://myboseid.bose.com"
@@ -308,6 +421,7 @@ class BoseAuth:
         _LOGGER.debug("Starting Azure AD B2C authentication flow")
 
         # Step 1: Initial authorization request
+        self._login_failure = {"step": "authorize"}
         auth_params = {
             "p": policy,
             "response_type": "code",
@@ -344,6 +458,7 @@ class BoseAuth:
             _LOGGER.debug(f"TX Parameter: {tx_param[:50]}...")
 
             # Step 2: Submit email
+            self._login_failure = {"step": "email"}
             email_url = f"{base_url}/{tenant}/{policy}/SelfAsserted"
             email_params = {"tx": tx_param, "p": policy}
             email_data = {"request_type": "RESPONSE", "email": email}
@@ -362,10 +477,15 @@ class BoseAuth:
             if response.status_code != 200:
                 _LOGGER.error(f"Email submission failed: {response.status_code}")
                 return None
+            status, b2c_message = self._b2c_status(response)
+            if status is not None and status != "200":
+                self._login_failed("email", email, b2c_message)
+                return None
 
             _LOGGER.debug("Email submitted successfully")
 
             # Step 3: Confirm email page
+            self._login_failure = {"step": "email"}
             confirm_url = (
                 f"{base_url}/{tenant}/{policy}/api/CombinedSigninAndSignup/confirmed"
             )
@@ -394,6 +514,7 @@ class BoseAuth:
             tx_param = self._extract_tx_param(response.text) or tx_param
 
             # Step 4: Submit password
+            self._login_failure = {"step": "password"}
             password_url = f"{base_url}/{tenant}/{policy}/SelfAsserted"
             password_params = {"tx": tx_param, "p": policy}
             password_data = {
@@ -419,10 +540,15 @@ class BoseAuth:
             if response.status_code != 200:
                 _LOGGER.error(f"Password submission failed: {response.status_code}")
                 return None
+            status, b2c_message = self._b2c_status(response)
+            if status is not None and status != "200":
+                self._login_failed("password", email, b2c_message)
+                return None
 
             _LOGGER.debug("Password submitted successfully")
 
             # Step 5: Confirm password page (this should redirect with authorization code)
+            self._login_failure = {"step": "confirm"}
             confirm2_url = f"{base_url}/{tenant}/{policy}/api/SelfAsserted/confirmed"
             confirm2_params = {
                 "csrf_token": csrf_token,
@@ -451,9 +577,16 @@ class BoseAuth:
                 _LOGGER.debug(f"Authorization code received: {auth_code[:50]}...")
             else:
                 _LOGGER.error(f"Expected redirect, got: {response.status_code}")
+                page = (
+                    self._describe_b2c_page(response.text)
+                    if response.status_code == 200 and isinstance(response.text, str)
+                    else None
+                )
+                self._login_failed("confirm", email, page=page)
                 return None
 
             # Step 6: Exchange code for tokens
+            self._login_failure = {"step": "token"}
             token_url = f"{base_url}/{tenant}/oauth2/v2.0/token"
             token_params = {"p": policy}
             token_data = {
@@ -806,7 +939,7 @@ class BoseAuth:
         # Perform Azure AD B2C login
         azure_tokens = self._perform_azure_login(self._email, self._password)
         if azure_tokens is None:
-            raise ValueError("Azure AD B2C login failed")
+            raise self._login_error()
 
         # Store Azure refresh token for later use
         self._azure_refresh_token = azure_tokens.get("refresh_token")
