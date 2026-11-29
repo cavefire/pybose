@@ -430,7 +430,7 @@ class BoseAuth:
             "code_challenge_method": "S256",
             "code_challenge": code_challenge,
             "redirect_uri": redirect_uri,
-            "ui_locales": "de-de",
+            "ui_locales": "en-us",
         }
 
         auth_url = f"{base_url}/{tenant}/oauth2/v2.0/authorize"
