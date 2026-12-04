@@ -78,6 +78,7 @@ def _auth_error_for_status(status_code: int, message: str) -> BoseAuthError:
         return BoseAuthRejectedError(message)
     return BoseAuthUnavailableError(message)
 
+
 # --- API Types ---
 
 
@@ -341,11 +342,35 @@ class BoseAuth:
             try:
                 fields = json.loads(match.group(1)).get("AttributeFields", [])
                 page["fields"] = [
-                    field["ID"] for field in fields if isinstance(field, dict) and "ID" in field
+                    field["ID"]
+                    for field in fields
+                    if isinstance(field, dict) and "ID" in field
                 ]
             except ValueError:
                 pass
         return page
+
+    @staticmethod
+    def _prefilled_readonly_fields(html: Any) -> Dict[str, str]:
+        """Return the read-only fields a B2C page prefills, by field ID."""
+        if not isinstance(html, str):
+            return {}
+        match = re.search(r"var SA_FIELDS\s*=\s*(\{.*?\});", html, re.S)
+        if not match:
+            return {}
+        try:
+            fields = json.loads(match.group(1)).get("AttributeFields", [])
+        except ValueError:
+            return {}
+        prefilled: Dict[str, str] = {}
+        for field in fields:
+            if not isinstance(field, dict) or not isinstance(field.get("ID"), str):
+                continue
+            if field.get("IS_RDO") or field.get("UX_INPUT_TYPE") == "Readonly":
+                value = field.get("PRE")
+                prefilled[field["ID"]] = value if isinstance(value, str) else ""
+        _LOGGER.debug("Prefilled read-only fields on the page: %s", list(prefilled))
+        return prefilled
 
     def _login_failed(
         self,
@@ -518,6 +543,7 @@ class BoseAuth:
             password_url = f"{base_url}/{tenant}/{policy}/SelfAsserted"
             password_params = {"tx": tx_param, "p": policy}
             password_data = {
+                **self._prefilled_readonly_fields(response.text),
                 "readonlyEmail": email,
                 "password": password,
                 "request_type": "RESPONSE",

@@ -742,3 +742,59 @@ def test_extra_sign_in_page_is_identified(caplog):
     assert "termsOfUseConsent" in str(error)
     assert EMAIL not in str(error)
     assert EMAIL not in caplog.text
+
+
+PASSWORD_PAGE = (
+    'var SETTINGS = {"api": "SelfAsserted", "csrf": "csrf-2"};\n'
+    'var SA_FIELDS = {"AttributeFields": ['
+    '{"ID": "readonlyLink", "UX_INPUT_TYPE": "Readonly", "IS_RDO": true, "PRE": "link-123"},'
+    '{"ID": "readonlyEmail", "UX_INPUT_TYPE": "Readonly", "IS_RDO": true, "PRE": "' + EMAIL + '"},'
+    '{"ID": "password", "UX_INPUT_TYPE": "Password", "IS_RDO": false}'
+    "]};"
+)
+
+
+@pytest.mark.parametrize(
+    ("password_page", "expected"),
+    [
+        pytest.param(
+            PASSWORD_PAGE,
+            {
+                "readonlyLink": "link-123",
+                "readonlyEmail": EMAIL,
+                "password": "secret-password",
+                "request_type": "RESPONSE",
+            },
+            id="prefilled_link",
+        ),
+        pytest.param(
+            AUTHORIZE_PAGE,
+            {
+                "readonlyEmail": EMAIL,
+                "password": "secret-password",
+                "request_type": "RESPONSE",
+            },
+            id="no_fields_on_page",
+        ),
+    ],
+)
+def test_password_step_sends_the_prefilled_read_only_fields(password_page, expected):
+    """Send what Bose's own page sends, or some accounts get extra pages (#126)."""
+    auth = BoseAuth()
+    with patch.object(auth._session, "get") as mock_get, patch.object(
+        auth._session, "post"
+    ) as mock_post:
+        mock_get.side_effect = [
+            _response(text=AUTHORIZE_PAGE),
+            _response(text=password_page),
+            _response(text="var SETTINGS = {};"),
+        ]
+        mock_post.side_effect = [
+            _response(json_body={"status": "200"}),
+            _response(json_body={"status": "200"}),
+        ]
+        auth._perform_azure_login(EMAIL, "secret-password")
+
+    password_post = mock_post.call_args_list[1]
+    assert password_post.kwargs["data"] == expected
+    assert list(password_post.kwargs["data"]) == list(expected)
