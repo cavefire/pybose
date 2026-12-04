@@ -158,9 +158,35 @@ class BoseSpeaker:
         self._bose_auth: BoseAuth = bose_auth
         self._on_exception = on_exception
         self._connected = False
+        self._connecting: Optional[asyncio.Task] = None
 
     async def connect(self) -> None:
-        """Connect to the WebSocket and start the receiver loop."""
+        """Connect to the WebSocket and start the receiver loop.
+
+        A connection loss is noticed by the receiver loop and by requests at
+        the same time, and each reconnects. Calls made while a connect is
+        running wait for it instead of starting another one, which would leave
+        two receivers reading one socket.
+        """
+        connecting = self._connecting
+        if connecting is not None and not connecting.done():
+            if connecting is asyncio.current_task():
+                # A request made by this connect lost the connection. Waiting
+                # for the running connect would mean waiting for ourselves.
+                await self._connect()
+            else:
+                await asyncio.shield(connecting)
+            return
+
+        self._connecting = asyncio.ensure_future(self._connect())
+        try:
+            await asyncio.shield(self._connecting)
+        finally:
+            if self._connecting is not None and self._connecting.done():
+                self._connecting = None
+
+    async def _connect(self) -> None:
+        """Open the WebSocket, start the receiver loop and read the capabilities."""
         await self.disconnect()
         self._websocket = await websockets.connect(
             self._url, subprotocols=[self._subprotocol], ssl=self._ssl_context
