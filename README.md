@@ -7,13 +7,21 @@ This Python project provides an unofficial API to control Bose Soundbars and Spe
 Also check out my Homeassistant integration: [Bose-Homeassistant](https://github.com/cavefire/Bose-Homeassistant)
 
 ### Tested Devices
-- Bose Soundbar Ultra
-- Bose Soundbar 900
-- Bose Music Amplifier
-- Bose Soundbar 700
-- Bose Portable Speaker
+Reported as working by users of this library and of [Bose-Homeassistant](https://github.com/cavefire/Bose-Homeassistant):
 
-Other Bose devices may also work, but they have not been tested.
+- Bose Smart Ultra Soundbar
+- Bose Smart Soundbar 900 / Soundbar 900
+- Bose Smart Soundbar 700 / Soundbar 700
+- Bose Smart Soundbar 600
+- Bose Soundbar 500
+- Bose Smart Soundbar 300 / Soundbar 300
+- Bose Smart Speaker 500
+- Bose Home Speaker 500
+- Bose Home Speaker 300
+- Bose Portable Smart Speaker / Portable Home Speaker
+- Bose Music Amplifier
+
+Other Bose devices that work with the Bose app may also work. Older SoundTouch devices use a different API and are not supported.
 
 ---
 
@@ -244,7 +252,7 @@ The first item on my wishlist is a **Homeassistant** integration. I am currently
 - [x] Implement token refresh
 - [x] Implement groups
 - [x] Implement source (TV / Optical / AUX) switching
-- [ ] Implement source (Bluetooth) switching
+- [x] Implement source (Bluetooth) switching
 - [x] Implement equalizer settings
 - [x] Implement bass module settings
 - [x] Implement surround speaker settings
