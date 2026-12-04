@@ -158,29 +158,53 @@ class BoseSpeaker:
         self._bose_auth: BoseAuth = bose_auth
         self._on_exception = on_exception
         self._connected = False
-        self._connect_lock: asyncio.Lock = asyncio.Lock()
+        self._connecting: Optional[asyncio.Task] = None
 
     async def connect(self) -> None:
-        """Connect to the WebSocket and start the receiver loop."""
-        async with self._connect_lock:
+        """Connect to the WebSocket and start the receiver loop.
+
+        A connection loss is noticed by the receiver loop and by requests at
+        the same time, and each reconnects. Calls made while a connect is
+        running wait for it instead of starting another one, which would leave
+        two receivers reading one socket.
+        """
+        connecting = self._connecting
+        if connecting is not None and not connecting.done():
+            if connecting is asyncio.current_task():
+                # A request made by this connect lost the connection. Waiting
+                # for the running connect would mean waiting for ourselves.
+                await self._connect()
+            else:
+                await asyncio.shield(connecting)
+            return
+
+        self._connecting = asyncio.ensure_future(self._connect())
+        try:
+            await asyncio.shield(self._connecting)
+        finally:
+            if self._connecting is not None and self._connecting.done():
+                self._connecting = None
+
+    async def _connect(self) -> None:
+        """Open the WebSocket, start the receiver loop and read the capabilities."""
+        await self.disconnect()
+        self._websocket = await websockets.connect(
+            self._url, subprotocols=[self._subprotocol], ssl=self._ssl_context
+        )
+        _LOGGER.info("WebSocket connection established.")
+        self._stop_event.clear()
+        self._receiver_task = asyncio.create_task(self._receiver_loop())
+        try:
+            if self._subscribed_resources:
+                _LOGGER.debug("Subscribing to resources from previous session.")
+                await self.subscribe(self._subscribed_resources)
+            await self.get_capabilities()
+        except BaseException:
+            # Without this a failed connect (a rejected token, a timeout) left
+            # the socket and its receiver task running on every attempt.
             await self.disconnect()
-            self._websocket = await websockets.connect(
-                self._url, subprotocols=[self._subprotocol], ssl=self._ssl_context
-            )
-            _LOGGER.info("WebSocket connection established.")
-            self._stop_event.clear()
-            self._receiver_task = asyncio.create_task(self._receiver_loop())
-            try:
-                if self._subscribed_resources:
-                    _LOGGER.debug("Subscribing to resources from previous session.")
-                    await self.subscribe(self._subscribed_resources)
-                await self.get_capabilities()
-            except BaseException:
-                # Without this a failed connect (a rejected token, a timeout) left
-                # the socket and its receiver task running on every attempt.
-                await self.disconnect()
-                raise
-            self._connected = True
+            raise
+        self._connected = True
 
     async def disconnect(self) -> None:
         """Stop the receiver loop and close the WebSocket connection."""

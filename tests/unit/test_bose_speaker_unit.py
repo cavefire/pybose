@@ -1523,3 +1523,94 @@ async def test_failing_receiver_does_not_stop_the_receiver_loop(caplog):
     assert "Error in a message receiver" in caplog.text
 
     await asyncio.wait_for(bose.disconnect(), timeout=2)
+
+
+class SpeakerSocket:
+    """Answers every request like a speaker and refuses concurrent recv(), like websockets."""
+
+    concurrent_recv = 0
+
+    def __init__(self, dead=False):
+        self.dead = dead
+        self.closed = False
+        self._inbox = asyncio.Queue()
+        self._receiving = False
+
+    async def send(self, raw):
+        if self.dead or self.closed:
+            raise websockets.ConnectionClosed(None, None)
+        header = json.loads(raw)["header"]
+        await self._inbox.put(
+            json.dumps(
+                {
+                    "header": {
+                        "msgtype": "RESPONSE",
+                        "reqID": header["reqID"],
+                        "status": 200,
+                        "resource": header["resource"],
+                        "device": "dummy_device",
+                    },
+                    "body": {},
+                }
+            )
+        )
+
+    async def recv(self):
+        if self._receiving:
+            SpeakerSocket.concurrent_recv += 1
+            raise RuntimeError("cannot call recv while another coroutine is already running recv")
+        self._receiving = True
+        try:
+            message = await self._inbox.get()
+        finally:
+            self._receiving = False
+        if message is None:
+            raise websockets.ConnectionClosedOK(None, None)
+        return message
+
+    async def close(self):
+        if not self.closed:
+            self.closed = True
+            await self._inbox.put(None)
+
+
+@pytest.mark.asyncio
+async def test_concurrent_reconnects_share_one_connection(monkeypatch):
+    """The receiver loop and a request reconnecting at once must not leave two receivers."""
+    SpeakerSocket.concurrent_recv = 0
+    opened = []
+
+    async def slow_handshake(*args, **kwargs):
+        await asyncio.sleep(0.05)
+        opened.append(SpeakerSocket())
+        return opened[-1]
+
+    monkeypatch.setattr(websockets, "connect", slow_handshake)
+    bose = _make_bose()
+    bose._request_timeout = 2
+
+    await asyncio.wait_for(asyncio.gather(bose.connect(), bose.connect()), timeout=5)
+    await asyncio.sleep(0.1)
+
+    assert len(opened) == 1
+    assert SpeakerSocket.concurrent_recv == 0
+    assert bose.is_connected()
+    await bose.disconnect()
+
+
+@pytest.mark.asyncio
+async def test_connection_lost_while_connecting_reconnects(monkeypatch):
+    """A request inside connect() that loses the connection reconnects instead of hanging."""
+    sockets = iter([SpeakerSocket(dead=True), SpeakerSocket()])
+
+    async def handshake(*args, **kwargs):
+        return next(sockets)
+
+    monkeypatch.setattr(websockets, "connect", handshake)
+    bose = _make_bose()
+    bose._request_timeout = 2
+
+    await asyncio.wait_for(bose.connect(), timeout=5)
+
+    assert bose.is_connected()
+    await bose.disconnect()
