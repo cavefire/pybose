@@ -26,14 +26,21 @@ class FakeZeroconf:
         return None
 
     def close(self):
-        pass
+        self.closed = True
 
 # Fake ServiceBrowser that immediately simulates a service added event.
 class FakeServiceBrowser:
+    instances = []
+
     def __init__(self, zeroconf, service_type, handlers):
+        self.cancelled = False
+        FakeServiceBrowser.instances.append(self)
         # Immediately trigger each handler with a fake event.
         for handler in handlers:
             handler(zeroconf, service_type, "FakeService", ServiceStateChange.Added)
+
+    def cancel(self):
+        self.cancelled = True
 
 # Test _resolve_service: when service info is returned, the device should be added.
 def test_resolve_service_success():
@@ -77,3 +84,27 @@ def test_discover_devices():
         with patch("pybose.BoseDiscovery.time.sleep", return_value=None):
             devices = discovery.discover_devices(timeout=0)
     assert devices == [{"GUID": "fake-guid", "IP": "10.0.0.1"}]
+
+def test_discover_devices_stops_the_browser_and_keeps_a_shared_zeroconf():
+    """A shared Zeroconf ignores close(), so the browser has to be cancelled itself."""
+    FakeServiceBrowser.instances.clear()
+    shared = FakeZeroconf(service_info=FakeServiceInfo(guid=b"g", addresses=["10.0.0.1"]))
+    with patch("pybose.BoseDiscovery.ServiceBrowser", new=FakeServiceBrowser), patch(
+        "pybose.BoseDiscovery.time.sleep", return_value=None
+    ):
+        for _ in range(3):
+            BoseDiscovery(zeroconf=shared).discover_devices(timeout=0)
+
+    assert [browser.cancelled for browser in FakeServiceBrowser.instances] == [True] * 3
+    assert not getattr(shared, "closed", False)
+
+
+def test_discover_devices_closes_its_own_zeroconf():
+    """A Zeroconf created by BoseDiscovery is still closed afterwards."""
+    own = FakeZeroconf()
+    with patch("pybose.BoseDiscovery.Zeroconf", return_value=own), patch(
+        "pybose.BoseDiscovery.ServiceBrowser", new=FakeServiceBrowser
+    ), patch("pybose.BoseDiscovery.time.sleep", return_value=None):
+        BoseDiscovery().discover_devices(timeout=0)
+
+    assert own.closed

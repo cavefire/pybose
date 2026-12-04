@@ -33,6 +33,9 @@ class BoseDiscovery:
         Args:
             zeroconf (Optional[Zeroconf]): An optional Zeroconf instance to use.
         """
+        # Only close a Zeroconf instance created here; a shared one (such as
+        # Home Assistant's) belongs to the caller.
+        self._owns_zeroconf = zeroconf is None
         if zeroconf is None:
             zeroconf = Zeroconf()
         self.zeroconf = zeroconf
@@ -79,7 +82,8 @@ class BoseDiscovery:
         Discover Bose devices advertising the "_bose-passport._tcp.local." service.
 
         This method initializes the devices list, creates a ServiceBrowser to listen for
-        service events, waits for a given timeout period, and then closes the Zeroconf instance.
+        service events, waits for a given timeout period, and then cancels the browser. A
+        Zeroconf instance created by this class is closed as well; one passed in is left open.
 
         Args:
             timeout (int): Time in seconds to wait for service discovery. Defaults to 5.
@@ -91,11 +95,15 @@ class BoseDiscovery:
         self.devices = []
 
         # Create a ServiceBrowser that listens for service events and calls _on_service_state_change.
-        listener = ServiceBrowser(self.zeroconf, "_bose-passport._tcp.local.", handlers=[self._on_service_state_change])
+        browser = ServiceBrowser(self.zeroconf, "_bose-passport._tcp.local.", handlers=[self._on_service_state_change])
 
         try:
             time.sleep(timeout)
         finally:
-            self.zeroconf.close()
+            # Closing a shared Zeroconf does not stop the browser, so without
+            # cancel() every call left a browser thread running.
+            browser.cancel()
+            if self._owns_zeroconf:
+                self.zeroconf.close()
 
         return self.devices
