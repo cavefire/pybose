@@ -38,7 +38,6 @@ OTHER = "➕ More"
 
 REPOSITORY = os.environ["GITHUB_REPOSITORY"]
 TOKEN = os.environ.get("GH_TOKEN", "")
-BRANCH = os.environ.get("GITHUB_REF_NAME", "main")
 
 
 def github(path: str):
@@ -123,7 +122,7 @@ def main() -> None:
             parts.append(f"### {header}\n\n" + "\n".join(grouped[header]))
     if since:
         parts.append(
-            f"**Full Changelog**: https://github.com/{REPOSITORY}/compare/{since}...{BRANCH}"
+            f"**Full Changelog**: https://github.com/{REPOSITORY}/compare/{since}...{version}"
         )
 
     with open(output, "w", encoding="utf-8") as file:
