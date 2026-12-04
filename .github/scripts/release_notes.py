@@ -6,10 +6,14 @@ Lists the commits since the previous release (merge commits left out), grouped
 by their conventional-commit type, each with its pull request and its author's
 GitHub login. Needs GITHUB_REPOSITORY and, for logins and pull requests,
 GH_TOKEN.
+
+Also works out the next version, <year>.<month>.<release this month>, and
+writes it to GITHUB_OUTPUT as "version" (and prints it).
 """
 
 from __future__ import annotations
 
+from datetime import date, datetime, timezone
 import json
 import os
 import re
@@ -91,8 +95,24 @@ def entry(sha: str, subject: str, author: str) -> str:
     return f"- **{kind}**{sep}{text} by {by} in [`{sha[:7]}`]({url})"
 
 
+def next_version(tags: list[str], today: date) -> str:
+    """Return the next <year>.<month>.<n> version, n counting this month's releases."""
+    pattern = re.compile(rf"{today.year}\.{today.month}\.(\d+)")
+    released = [int(m.group(1)) for tag in tags if (m := pattern.fullmatch(tag))]
+    return f"{today.year}.{today.month}.{max(released, default=0) + 1}"
+
+
 def main() -> None:
     since, output = sys.argv[1], sys.argv[2]
+
+    tags = subprocess.run(
+        ["git", "tag", "--list"], capture_output=True, text=True, check=True
+    ).stdout.split()
+    version = next_version(tags, datetime.now(timezone.utc).date())
+    print(f"Next version: {version}")
+    if github_output := os.environ.get("GITHUB_OUTPUT"):
+        with open(github_output, "a", encoding="utf-8") as file:
+            file.write(f"version={version}\n")
     grouped: dict[str, list[str]] = {}
     for sha, subject, author in commits(since):
         grouped.setdefault(section_for(subject), []).append(entry(sha, subject, author))
