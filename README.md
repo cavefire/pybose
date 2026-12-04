@@ -23,81 +23,166 @@ Other Bose devices may also work, but they have not been tested.
 pip install pybose
 ```
 
+## Quick start
+
+```python
+import asyncio
+
+from pybose import BoseAuth, BoseDiscovery, BoseSpeaker
+
+
+async def main() -> None:
+    auth = BoseAuth()
+    auth.getControlToken("you@example.com", "your password")
+
+    device = BoseDiscovery().discover_devices()[0]
+
+    speaker = BoseSpeaker(bose_auth=auth, host=device["IP"], device_id=device["GUID"])
+    await speaker.connect()
+    try:
+        print(await speaker.get_system_info())
+        await speaker.set_audio_volume(20)
+    finally:
+        await speaker.disconnect()
+
+
+asyncio.run(main())
+```
+
+`BoseAuth` and `BoseDiscovery` are synchronous (they block while talking to Bose's cloud or browsing the network); `BoseSpeaker` is asynchronous.
+
+---
+
 ## Usage
 
 ### BoseAuth
-BOSE decided that in order to control your devices locally (!) you still need to acquire a token from their cloud. This is done by using the `BoseAuth` class. 
 
-Sadly there is no official documentation about this (at least none I could find), so I had to reverse engineer the API calls the official app makes. 
+Bose decided that in order to control your devices locally (!) you still need a token from their cloud. `BoseAuth` gets it the same way the official app does. There is no official documentation for this (at least none I could find), so these calls were reverse-engineered.
 
-**Note:** The token is a JWT with a limited lifetime and needs to be refreshed manually. Consider caching the token to reduce API calls.
+#### Signing in
 
-#### Usage of `BoseAuth`
 ```python
-bose_auth = BoseAuth()
-control_token = bose_auth.getControlToken(email, password)
+from pybose import BoseAuth
 
-access_token = control_token['access_token']
-refresh_token = control_token['refresh_token']
+auth = BoseAuth()
+token = auth.getControlToken(email, password)
+
+token["access_token"]    # used by BoseSpeaker
+token["refresh_token"]
+token["bose_person_id"]
+```
+
+`getControlToken` returns the stored token while it is valid, refreshes it when it has expired, and only signs in with the email and password when it has to. Pass `forceNew=True` to always sign in again.
+
+#### Keeping and refreshing the token
+
+The access token is a JWT with a limited lifetime. To avoid signing in with the password every time, store the tokens and restore them later:
+
+```python
+# Save these after signing in
+saved = {**auth.getCachedToken(), "azure_refresh_token": auth.get_azure_refresh_token()}
+
+# Later
+auth = BoseAuth()
+auth.set_access_token(saved["access_token"], saved["refresh_token"], saved["bose_person_id"])
+auth.set_azure_refresh_token(saved["azure_refresh_token"])
+
+if not auth.is_token_valid():
+    token = auth.do_token_refresh()
+```
+
+`get_token_validity_time()` returns the number of seconds the access token is still valid, which helps to refresh it in time.
+
+#### Errors
+
+All errors raised by `BoseAuth` are subclasses of `BoseAuthError`, which is itself a `ValueError`:
+
+| Error | Meaning |
+|---|---|
+| `BoseAuthRejectedError` | Bose refused the credentials or the refresh token. Sign in again. |
+| `BoseAuthUnavailableError` | The Bose sign-in service could not be reached or failed. Retry later. |
+| `BoseLoginError` | Signing in with email and password failed. `step` names the failed step, `b2c_message` holds Bose's message and `page` describes an unexpected sign-in page. |
+| `BoseLoginRejectedError` | Bose refused the email address or the password. Both a `BoseLoginError` and a `BoseAuthRejectedError`. |
+
+```python
+from pybose.BoseAuth import BoseLoginError
+
+try:
+    auth.getControlToken(email, password)
+except BoseLoginError as err:
+    print(f"Signing in failed at the {err.step} step: {err}")
 ```
 
 ---
 
 ### BoseDiscovery
-After you got your access token, you can begin by discovering your devices on the network. Therefore you can use the `BoseDiscovery` class.
+
+Find speakers on the local network. You need both the **IP** and the **GUID** to connect to a speaker.
 
 ```python
-discovery = BoseDiscovery()
-devices = discovery.discover_devices()
-for device in devices:
+from pybose import BoseDiscovery
+
+for device in BoseDiscovery().discover_devices(timeout=5):
     print(f"GUID: {device['GUID']}, IP: {device['IP']}")
 ```
 
-You will need not only the **IP**, but also the **GUID** to connect to the device.
+`BoseDiscovery` creates its own Zeroconf instance and closes it again after the search. You can also pass an existing one with `BoseDiscovery(zeroconf=...)`; it is then left open for you to keep using.
 
 ---
 
-### BoseDevice
-Now you are ready to finally control your speaker! You can use the `BoseSpeaker` class to interact with your device.
+### BoseSpeaker
+
+Control a speaker over its local WebSocket API.
 
 ```python
-bose = BoseSpeaker(
-    bose_auth=auth
-    device_id="your_device_GUID",
-    host="your_device_IP"
+from pybose import BoseSpeaker
+
+speaker = BoseSpeaker(
+    host="192.168.1.50",
+    device_id="your-device-GUID",
+    bose_auth=auth,
+    request_timeout=10,
 )
 
-bose.attach_receiver(lambda data: print(f"Received unsolicited message: {json.dumps(data, indent=4)}"))
+receiver_id = speaker.attach_receiver(lambda message: print(message))
 
-await bose.connect()
-response = await bose.set_power_state(True)
-await bose.disconnect()
+await speaker.connect()
+await speaker.subscribe()
+await speaker.set_power_state(True)
+
+speaker.detach_receiver(receiver_id)
+await speaker.disconnect()
 ```
 
-After attaching to the speaker, you can use the following functions:
-* get_capabilities
-* get_system_info
-* get_audio_volume
-* set_audio_volume
-* get_now_playing
-* get_bluetooth_status
-* get_power_state
-* set_power_state
-* pause
-* play
-* skip_next
-* skip_previous
-* get_device_id
-* subscribe
-* switch_tv_source
-* set_source
-* get_sources
-* get_audio_settings
-* set_audio_settings
-* get_accessories
-* get_battery_status
+Constructor options:
 
-**Note:** The device supports more. But for now, these are the only functions implemented. Feel free to add more, or open an issue if you have a specific need.
+| Option | Default | Description |
+|---|---|---|
+| `host` | | IP address of the speaker |
+| `device_id` | `None` | GUID of the speaker, as found by `BoseDiscovery` |
+| `bose_auth` | `None` | A signed-in `BoseAuth` |
+| `request_timeout` | `30` | Seconds to wait for an answer before a request fails. A speaker that is off or in standby simply stays quiet. |
+| `auto_reconnect` | `True` | Reconnect when the connection is lost |
+| `on_exception` | `None` | Called with every exception a request raises (unsupported resource, closed connection, error response), before it is raised |
+
+**Notifications:** after `subscribe()`, the speaker sends messages whenever something changes (volume, now playing, sources, ...). Every callback added with `attach_receiver` gets each message as a dict with a `header` (including the `resource`) and a `body`. A callback that raises is logged and does not stop the others.
+
+**Capabilities:** not every speaker supports every resource. `connect()` reads the speaker's capabilities, and `has_capability("/bluetooth/sink/status")` tells whether a resource is available. Calling an unsupported one raises `BoseFunctionNotSupportedException`; a request the speaker answers with an error raises `BoseRequestException`.
+
+#### Available functions
+
+| Area | Functions |
+|---|---|
+| Connection | `connect`, `disconnect`, `is_connected`, `subscribe`, `attach_receiver`, `detach_receiver`, `get_capabilities`, `has_capability`, `get_device_id` |
+| System | `get_system_info`, `get_power_state`, `set_power_state`, `get_system_timeout`, `set_system_timeout`, `get_product_settings`, `get_network_status`, `get_wifi_status`, `get_battery_status` |
+| Volume and playback | `get_audio_volume`, `set_audio_volume`, `set_audio_volume_muted`, `get_now_playing`, `play`, `pause`, `skip_next`, `skip_previous`, `seek`, `request_playback_preset` |
+| Sources | `get_sources`, `set_source`, `switch_tv_source`, `set_chromecast` |
+| Sound | `get_audio_setting`, `set_audio_setting`, `get_audio_mode`, `set_audio_mode`, `get_dual_mono_setting`, `set_dual_mono_setting`, `get_rebroadcast_latency_mode`, `set_rebroadcast_latency_mode`, `get_cec_settings`, `set_cec_settings` |
+| Accessories | `get_accessories`, `put_accessories` |
+| Bluetooth | `get_bluetooth_source_status`, `get_bluetooth_sink_status`, `get_bluetooth_sink_list`, `set_bluetooth_sink_pairable`, `connect_bluetooth_sink_device`, `disconnect_bluetooth_sink_device`, `remove_bluetooth_sink_device` |
+| Groups | `get_active_groups`, `set_active_group`, `add_to_active_group`, `remove_from_active_group`, `stop_active_groups` |
+
+**Note:** The device supports more. Feel free to add more, or open an issue if you have a specific need.
 
 ## Development
 
@@ -140,7 +225,7 @@ python -m pytest tests/unit/ --cov=pybose --cov-report=xml --cov-report=json --c
 
 ## Limitations
 * **Unofficial API:** The API is not officially supported by Bose and may break at any time.
-* **Token Lifetime:** The token has a limited lifetime and needs to be refreshed manually.
+* **Cloud token:** Controlling a speaker locally still needs a token from Bose's cloud, which has to be refreshed regularly.
 * **Rate Limiting:** The API may be rate-limited by Bose if too many requests are made in a short period of time.
 
 ## Contributing
