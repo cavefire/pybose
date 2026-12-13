@@ -1307,24 +1307,24 @@ async def test_set_audio_setting_invalid():
         await bose.set_audio_setting("bassCapabilities", "invalid_value")
 
 @pytest.mark.asyncio
-async def test_set_chromecast():
-    """Test setting chromecast source"""
+@pytest.mark.parametrize(
+    ("enable", "resource"), [(True, "/cast/setup"), (False, "/cast/teardown")]
+)
+async def test_set_chromecast_sends_the_person_id(enable, resource):
+    """The Bose person ID of the logged-in account is sent to the speaker."""
     auth = BoseAuth()
-    auth.set_access_token("dummy_token", "dummy_refresh_token", "dummy_person_id")
+    token = jwt.encode({"exp": int(time.time()) + 3600}, "key", algorithm="HS256")
+    auth.set_access_token(token, "dummy_refresh_token", "person123")
     bose = BoseSpeaker(bose_auth=auth, host="localhost")
-    
-    # Mock getControlToken to return bosePersonID
-    def mock_get_control_token():
-        return {"bosePersonID": "person123", "access_token": "token", "refresh_token": "refresh"}
-    
-    auth.getControlToken = mock_get_control_token  # type: ignore
-    
+    requests = []
+
     async def fake_request(url, method, body=None):
-        return {"source": "CHROMECAST"}
-    
+        requests.append((url, method, body))
+        return {"resetCastAccount": False}
+
     bose._request = fake_request  # type: ignore
-    result = await bose.set_chromecast()
-    assert result["source"] == "CHROMECAST"
+    assert await bose.set_chromecast(enable) == {"resetCastAccount": False}
+    assert requests == [(resource, "PUT", {"bosePersonID": "person123"})]
 
 
 class BlockingWebsocket:
@@ -1706,6 +1706,30 @@ async def test_request_error_without_error_body():
 async def test_request_without_auth_raises():
     from pybose.BoseSpeaker import BoseAuthMissingException
     bose = BoseSpeaker(host="dummy_host", device_id="dummy_device")
+    with pytest.raises(BoseAuthMissingException):
+        await bose._request("/system/info", "GET", checkCapabilities=False)
+
+
+@pytest.mark.asyncio
+async def test_request_with_empty_token_auth_sends_an_empty_token():
+    bose = BoseSpeaker(
+        host="dummy_host",
+        device_id="dummy_device",
+        bose_auth=BoseAuth(use_empty_token=True),
+    )
+    sent = []
+    class WS:
+        async def send(self, message):
+            sent.append(json.loads(message))
+    bose._websocket = WS()
+    await bose._request("/system/info", "GET", waitForResponse=False, checkCapabilities=False)
+    assert sent[0]["header"]["token"] == ""
+
+
+@pytest.mark.asyncio
+async def test_request_with_logged_out_auth_raises():
+    from pybose.BoseSpeaker import BoseAuthMissingException
+    bose = BoseSpeaker(host="dummy_host", device_id="dummy_device", bose_auth=BoseAuth())
     with pytest.raises(BoseAuthMissingException):
         await bose._request("/system/info", "GET", checkCapabilities=False)
 

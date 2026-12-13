@@ -272,6 +272,8 @@ class BoseSpeaker:
 
     def _get_access_token(self) -> str:
         """Return the cached access token of the configured BoseAuth."""
+        if self._bose_auth is not None and self._bose_auth.uses_empty_token:
+            return ""
         cached = self._bose_auth.getCachedToken() if self._bose_auth else None
         token = cached.get("access_token") if cached else None
         if not token:
@@ -489,7 +491,10 @@ class BoseSpeaker:
 
     async def get_capabilities(self) -> BR.Capabilities:
         """Retrieve the device capabilities."""
-        self._capabilities = cast(BR.Capabilities, await self._request("/system/capabilities", "GET", checkCapabilities=False))
+        self._capabilities = cast(
+            BR.Capabilities,
+            await self._request("/system/capabilities", "GET", checkCapabilities=False),
+        )
         return self._capabilities
 
     def has_capability(self, endpoint: str) -> bool:
@@ -525,7 +530,9 @@ class BoseSpeaker:
 
     async def get_now_playing(self) -> BR.ContentNowPlaying:
         """Retrieve the currently playing content."""
-        return cast(BR.ContentNowPlaying, await self._request("/content/nowPlaying", "GET"))
+        return cast(
+            BR.ContentNowPlaying, await self._request("/content/nowPlaying", "GET")
+        )
 
     async def get_bluetooth_source_status(self) -> BR.BluetoothSourceStatus:
         """Retrieve Bluetooth source status."""
@@ -574,7 +581,9 @@ class BoseSpeaker:
     async def _control_transport(self, control: str) -> BR.ContentNowPlaying:
         """Send a transport control command."""
         body = {"state": control}
-        return cast(BR.ContentNowPlaying, await self._request("/content/transportControl", "PUT", body)
+        return cast(
+            BR.ContentNowPlaying,
+            await self._request("/content/transportControl", "PUT", body),
         )
 
     async def pause(self) -> BR.ContentNowPlaying:
@@ -643,7 +652,9 @@ class BoseSpeaker:
     async def set_source(self, source: str, sourceAccount: str) -> BR.ContentNowPlaying:
         """Set the playback source."""
         body = {"source": source, "sourceAccount": sourceAccount}
-        return cast(BR.ContentNowPlaying, await self._request("/content/playbackRequest", "POST", body)
+        return cast(
+            BR.ContentNowPlaying,
+            await self._request("/content/playbackRequest", "POST", body),
         )
 
     async def get_sources(self) -> BR.Sources:
@@ -666,7 +677,8 @@ class BoseSpeaker:
             if self._on_exception:
                 self._on_exception(ex)
             raise ex
-        return cast(BR.Audio, await self._request("/audio/" + option, "POST", {"value": value})
+        return cast(
+            BR.Audio, await self._request("/audio/" + option, "POST", {"value": value})
         )
 
     async def get_accessories(self) -> BR.Accessories:
@@ -704,7 +716,9 @@ class BoseSpeaker:
 
     async def get_dual_mono_setting(self) -> BR.DualMonoSettings:
         """Retrieve the dual mono setting."""
-        return cast(BR.DualMonoSettings, await self._request("/audio/dualMonoSelect", "GET"))
+        return cast(
+            BR.DualMonoSettings, await self._request("/audio/dualMonoSelect", "GET")
+        )
 
     async def set_dual_mono_setting(self, value: Union[int, str]) -> bool:
         """Set the dual mono setting."""
@@ -732,7 +746,9 @@ class BoseSpeaker:
 
     async def set_active_group(self, other_product_ids: List[str]) -> Dict[str, Any]:
         """Set the active group including this device and other products."""
-        body: Dict[str, List[Dict[str, Any]]] = {"products": [{"productId": self._device_id, "role": "NORMAL"}]}
+        body: Dict[str, List[Dict[str, Any]]] = {
+            "products": [{"productId": self._device_id, "role": "NORMAL"}]
+        }
         for product_id in other_product_ids:
             body["products"].append({"productId": product_id, "role": "NORMAL"})
         return await self._request("/grouping/activeGroups", "POST", body)
@@ -774,14 +790,17 @@ class BoseSpeaker:
 
     async def get_system_timeout(self) -> BR.SystemTimeout:
         """Retrieve the system timeout settings."""
-        return cast(BR.SystemTimeout, await self._request("/system/power/timeouts", "GET"))
+        return cast(
+            BR.SystemTimeout, await self._request("/system/power/timeouts", "GET")
+        )
 
     async def set_system_timeout(
         self, no_audio: bool, no_video: bool
     ) -> BR.SystemTimeout:
         """Set system timeout settings."""
         body = {"noAudio": no_audio, "noVideo": no_video}
-        return cast(BR.SystemTimeout, await self._request("/system/power/timeouts", "PUT", body)
+        return cast(
+            BR.SystemTimeout, await self._request("/system/power/timeouts", "PUT", body)
         )
 
     async def get_cec_settings(self) -> BR.CecSettings:
@@ -796,7 +815,9 @@ class BoseSpeaker:
 
     async def get_product_settings(self) -> BR.ProductSettings:
         """Retrieve the product settings."""
-        return cast(BR.ProductSettings, await self._request("/system/productSettings", "GET"))
+        return cast(
+            BR.ProductSettings, await self._request("/system/productSettings", "GET")
+        )
 
     async def get_network_status(self) -> BR.NetworkStatus:
         """Retrieve the network status."""
@@ -964,14 +985,16 @@ class BoseSpeaker:
             BR.ConfiguredDevices,
             await self._request("/device/configuredDevices", "GET"),
         )
-        
+
     async def get_wan_status(self) -> BR.WanStatus:
         """Retrieve whether the device reaches the internet."""
         return cast(BR.WanStatus, await self._request("/network/wanStatus", "GET"))
 
     async def get_wifi_profiles(self) -> BR.WifiProfiles:
         """Retrieve the saved WiFi networks."""
-        return cast(BR.WifiProfiles, await self._request("/network/wifi/profile", "GET"))
+        return cast(
+            BR.WifiProfiles, await self._request("/network/wifi/profile", "GET")
+        )
 
     async def get_bluetooth_mac_address(self) -> BR.BluetoothMacAddress:
         """Retrieve the device's Bluetooth MAC address."""
@@ -1000,7 +1023,7 @@ class BoseSpeaker:
         if self._bose_auth is None:
             raise BoseAuthMissingException()
         body: Dict[str, Any] = {
-            "bosePersonID": self._bose_auth.getControlToken().get("bosePersonID")
+            "bosePersonID": self._bose_auth.getControlToken().get("bose_person_id")
         }
         return await self._request(
             "/cast/setup" if enable else "/cast/teardown", "PUT", body

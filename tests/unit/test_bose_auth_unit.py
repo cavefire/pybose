@@ -799,3 +799,22 @@ def test_password_step_sends_the_prefilled_read_only_fields(password_page, expec
     password_post = mock_post.call_args_list[1]
     assert password_post.kwargs["data"] == expected
     assert list(password_post.kwargs["data"]) == list(expected)
+
+
+EMPTY_CONTROL_TOKEN = {"access_token": "", "refresh_token": "", "bose_person_id": ""}
+
+
+def test_empty_token_is_handed_out_without_logging_in():
+    auth = BoseAuth(use_empty_token=True)
+    with patch.object(auth, "_perform_azure_login") as login:
+        assert auth.getControlToken() == EMPTY_CONTROL_TOKEN
+        assert auth.getControlToken("user@example.com", "secret", forceNew=True) == EMPTY_CONTROL_TOKEN
+    login.assert_not_called()
+    assert auth.getCachedToken() == EMPTY_CONTROL_TOKEN
+    assert auth.uses_empty_token
+
+
+def test_empty_token_is_off_by_default():
+    auth = BoseAuth()
+    assert not auth.uses_empty_token
+    assert auth.getCachedToken() is None

@@ -179,6 +179,11 @@ class ControlToken(TypedDict):
 RawControlToken = IDJwtCoreTokenResponse
 
 
+def _empty_control_token() -> ControlToken:
+    """Return the control token of a BoseAuth using an empty token."""
+    return {"access_token": "", "refresh_token": "", "bose_person_id": ""}
+
+
 # --- BoseAuth Class ---
 
 
@@ -196,12 +201,16 @@ class BoseAuth:
 
     BOSE_API_KEY: str = "67616C617061676F732D70726F642D6D61647269642D696F73"
 
-    def __init__(self) -> None:
+    def __init__(self, use_empty_token: bool = False) -> None:
         """
         Initialize a new BoseAuth instance.
 
         The control token, email, and password are initially unset.
+
+        Args:
+            use_empty_token (bool): Hand out an empty token instead of logging in.
         """
+        self._use_empty_token: bool = use_empty_token
         self._control_token: Optional[RawControlToken] = None
         self._azure_refresh_token: Optional[str] = None
         self._email: Optional[str] = None
@@ -209,6 +218,11 @@ class BoseAuth:
         self._session: requests.Session = requests.Session()
         # Why the last email/password login failed, for a meaningful error.
         self._login_failure: Optional[Dict[str, Any]] = None
+
+    @property
+    def uses_empty_token(self) -> bool:
+        """Return True if this BoseAuth hands out an empty token."""
+        return self._use_empty_token
 
     def set_access_token(
         self, access_token: str, refresh_token: str, bose_person_id: str
@@ -907,6 +921,8 @@ class BoseAuth:
         Returns:
             Optional[ControlToken]: The cached control token if available, otherwise None.
         """
+        if self._use_empty_token:
+            return _empty_control_token()
         if self._control_token is None:
             return None
         return {
@@ -938,6 +954,8 @@ class BoseAuth:
         Raises:
             ValueError: If email and password are not provided for the initial call or if token retrieval fails.
         """
+        if self._use_empty_token:
+            return _empty_control_token()
         if not forceNew and self._control_token is not None:
             access_token: Optional[str] = self._control_token.get("access_token")
             if access_token and self.is_token_valid():
