@@ -534,25 +534,33 @@ async def test_put_accessories():
     auth = BoseAuth()
     auth.set_access_token("dummy_token", "dummy_refresh_token", "dummy_person_id")
     bose = BoseSpeaker(bose_auth=auth, host="dummy_host", device_id="dummy_device")
-    class DummyEnabled:
-        subs = True
-        rears = False
-    class DummyAccessories:
-        enabled = DummyEnabled()
     async def fake_get_accessories():
-        return DummyAccessories()
+        return {"controllable": {"rears": True, "subs": True},
+                "enabled": {"rears": False, "subs": True}, "pairing": False}
     bose.get_accessories = fake_get_accessories
-    captured_body = None
+    captured = []
     async def fake_request(resource, method, body=None, **kwargs):
-        nonlocal captured_body
-        if body is None:
-            body = {}
-        captured_body = body
-        return True
+        captured.append((resource, method, body))
+        return {"enabled": body["enabled"]}
     bose._request = fake_request
+
+    # no arguments: re-sends the current state
     result = await bose.put_accessories()
-    assert result is True
-    assert captured_body == {"enabled": {"rears": False, "subs": True}}
+    assert captured[-1] == ("/accessories", "PUT", {"enabled": {"rears": False, "subs": True}})
+    assert result == {"enabled": {"rears": False, "subs": True}}
+
+    # one argument: the other keeps its current value
+    await bose.put_accessories(rears_enabled=True)
+    assert captured[-1][2] == {"enabled": {"rears": True, "subs": True}}
+    await bose.put_accessories(subs_enabled=False)
+    assert captured[-1][2] == {"enabled": {"rears": False, "subs": False}}
+
+    # both arguments: no GET needed
+    async def fail_get():
+        raise AssertionError("get_accessories should not be called")
+    bose.get_accessories = fail_get
+    await bose.put_accessories(subs_enabled=False, rears_enabled=False)
+    assert captured[-1][2] == {"enabled": {"rears": False, "subs": False}}
 
 # --- Testing battery, audio mode, dual mono, and latency mode functions ---
 @pytest.mark.asyncio
@@ -635,18 +643,15 @@ async def test_get_rebroadcast_latency_mode_and_set_rebroadcast_latency_mode():
     result = await bose.get_rebroadcast_latency_mode()
     assert result == dummy_mode
 
-    mode = "manual"
+    # the device answers with {"mode": ..., "properties": ...}
+    mode = "SYNC_TO_ZONE"
     async def fake_request_set(resource, method, body=None, **kwargs):
-        if body is None:
-            body = {}
-        return {"value": mode}
+        return {"mode": body["mode"], "properties": {"supportedModes": ["SYNC_TO_ROOM", "SYNC_TO_ZONE"]}}
     bose._request = fake_request_set
     result = await bose.set_rebroadcast_latency_mode(mode)
     assert result is True
     async def fake_request_fail(resource, method, body=None, **kwargs):
-        if body is None:
-            body = {}
-        return {"value": "different"}
+        return {"mode": "SYNC_TO_ROOM"}
     bose._request = fake_request_fail
     result = await bose.set_rebroadcast_latency_mode(mode)
     assert result is False
@@ -1614,3 +1619,99 @@ async def test_connection_lost_while_connecting_reconnects(monkeypatch):
 
     assert bose.is_connected()
     await bose.disconnect()
+
+def _speaker_recording_requests(response=None):
+    auth = BoseAuth()
+    auth.set_access_token("dummy_token", "dummy_refresh_token", "dummy_person_id")
+    bose = BoseSpeaker(bose_auth=auth, host="dummy_host", device_id="dummy_device")
+    calls = []
+    async def fake_request(resource, method, body=None, **kwargs):
+        calls.append((resource, method, body))
+        return response if response is not None else {"ok": True}
+    bose._request = fake_request
+    return bose, calls
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("call,expected", [
+    (lambda b: b.get_subwoofer_polarity(), ("/audio/subwooferPolarity", "GET", None)),
+    (lambda b: b.set_subwoofer_polarity("POLARITY_OUT_OF_PHASE"), ("/audio/subwooferPolarity", "PUT", {"value": "POLARITY_OUT_OF_PHASE"})),
+    (lambda b: b.get_auto_volume(), ("/audio/autoVolume", "GET", None)),
+    (lambda b: b.set_auto_volume("AUTO"), ("/audio/autoVolume", "PUT", {"value": "AUTO"})),
+    (lambda b: b.get_audio_content_type(), ("/audio/contentType", "GET", None)),
+    (lambda b: b.set_audio_content_type("VIDEO"), ("/audio/contentType", "PUT", {"value": "VIDEO"})),
+    (lambda b: b.get_eq_select(), ("/audio/eqSelect", "GET", None)),
+    (lambda b: b.set_eq_select("EQ_OFF"), ("/audio/eqSelect", "PUT", {"mode": "EQ_OFF"})),
+    (lambda b: b.get_audio_format(), ("/audio/format", "GET", None)),
+    (lambda b: b.set_shuffle(True), ("/content/nowPlaying/shuffle", "POST", {"shuffle": "ON"})),
+    (lambda b: b.set_shuffle(False), ("/content/nowPlaying/shuffle", "POST", {"shuffle": "OFF"})),
+    (lambda b: b.set_repeat("ALL"), ("/content/nowPlaying/repeat", "POST", {"repeat": "ALL"})),
+    (lambda b: b.get_optical_auto_wake(), ("/system/power/mode/opticalAutoWake", "GET", None)),
+    (lambda b: b.set_optical_auto_wake(False), ("/system/power/mode/opticalAutoWake", "PUT", {"enabled": False})),
+    (lambda b: b.get_tv_audio_priority(), ("/system/power/mode/tvAudioPriority", "GET", None)),
+    (lambda b: b.set_tv_audio_priority(True), ("/system/power/mode/tvAudioPriority", "PUT", {"enabled": True})),
+    (lambda b: b.get_power_macro(), ("/system/power/macro", "GET", None)),
+    (lambda b: b.set_power_macro(True, False), ("/system/power/macro", "PUT", {"enabled": True, "powerOnTv": False})),
+    (lambda b: b.get_product_name(), ("/system/productName", "GET", None)),
+    (lambda b: b.set_product_name("Living Room"), ("/system/productName", "PUT", {"name": "Living Room"})),
+    (lambda b: b.get_system_state(), ("/system/state", "GET", None)),
+    (lambda b: b.get_operational_mode_state(), ("/operationalModeState", "GET", None)),
+    (lambda b: b.get_update_status(), ("/system/update/status", "GET", None)),
+    (lambda b: b.get_time_zone(), ("/system/timeZone", "GET", None)),
+    (lambda b: b.get_language(), ("/system/language", "GET", None)),
+    (lambda b: b.get_lightbar(), ("/ui/lightbar", "GET", None)),
+    (lambda b: b.get_cast_settings(), ("/cast/settings", "GET", None)),
+    (lambda b: b.get_voice_settings(), ("/voice/settings", "GET", None)),
+    (lambda b: b.get_configured_devices(), ("/device/configuredDevices", "GET", None)),
+    (lambda b: b.get_wan_status(), ("/network/wanStatus", "GET", None)),
+    (lambda b: b.get_wifi_profiles(), ("/network/wifi/profile", "GET", None)),
+    (lambda b: b.get_bluetooth_mac_address(), ("/bluetooth/macAddr", "GET", None)),
+    (lambda b: b.get_bluetooth_device_mode(), ("/bluetooth/deviceMode", "GET", None)),
+    (lambda b: b.get_bluetooth_source_list(), ("/bluetooth/source/list", "GET", None)),
+])
+async def test_new_endpoints_request_shape(call, expected):
+    bose, calls = _speaker_recording_requests({"value": 1})
+    result = await call(bose)
+    assert calls == [expected]
+    assert result == {"value": 1}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("option", ["midrange", "gainOffset", "surroundDelay"])
+async def test_new_audio_settings(option):
+    bose, calls = _speaker_recording_requests({"value": 10})
+    await bose.get_audio_setting(option)
+    await bose.set_audio_setting(option, 10)
+    assert calls == [("/audio/" + option, "GET", None), ("/audio/" + option, "POST", {"value": 10})]
+
+
+@pytest.mark.asyncio
+async def test_request_error_without_error_body():
+    """A non-200 response without an "error" object raises BoseRequestException, not KeyError."""
+    auth = BoseAuth()
+    auth.set_access_token("dummy_token", "dummy_refresh_token", "dummy_person_id")
+    bose = BoseSpeaker(bose_auth=auth, host="dummy_host", device_id="dummy_device")
+    bose.has_capability = lambda endpoint: True
+    class WS:
+        async def send(self, message):
+            bose._responses.append({"header": {"msgtype": "RESPONSE", "reqID": 1, "status": 500}})
+    bose._websocket = WS()
+    with pytest.raises(BoseRequestException) as exc:
+        await bose._request("/x", "GET")
+    assert exc.value.http_status == 500
+    assert exc.value.error_status == 999
+
+
+@pytest.mark.asyncio
+async def test_request_without_auth_raises():
+    from pybose.BoseSpeaker import BoseAuthMissingException
+    bose = BoseSpeaker(host="dummy_host", device_id="dummy_device")
+    with pytest.raises(BoseAuthMissingException):
+        await bose._request("/system/info", "GET", checkCapabilities=False)
+
+
+def test_enum_constants_compare_to_device_strings():
+    from pybose import BoseResponse as BR
+    assert BR.BoseHeaderMsgTypeEnum.RESPONSE == "RESPONSE"
+    assert BR.CecSettingsSupportedValuesEnum.ON == "ON"
+    assert json.dumps({"mode": BR.CecSettingsSupportedValuesEnum.ON}) == '{"mode": "ON"}'

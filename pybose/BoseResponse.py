@@ -1,26 +1,58 @@
-from typing import TypedDict, List, Optional, Dict
+from enum import Enum
+from typing import Any, TypedDict, List, Literal, Optional, Dict
+
+# The *Enum classes below are str-valued constants (e.g. BR.CecSettingsSupportedValuesEnum.ON);
+# they compare equal to the plain strings the device sends. TypedDict fields use the matching
+# Literal aliases, because parsed JSON contains plain strings, not Enum instances.
+
+PersistenceValue = Literal["SESSION", "GLOBAL", "CONTENT_ITEM"]
 
 
-class BoseHeaderMsgTypeEnum(enumerate):
+class _StrEnum(str, Enum):
+    def __str__(self) -> str:
+        return str.__str__(self)
+
+    def __format__(self, format_spec: str) -> str:
+        return str.__format__(self, format_spec)
+
+
+class BoseHeaderMsgTypeEnum(_StrEnum):
+    REQUEST = "REQUEST"
     RESPONSE = "RESPONSE"
     NOTIFY = "NOTIFY"
 
 
-class BoseHeader(TypedDict):
+BoseHeaderMsgType = Literal["REQUEST", "RESPONSE", "NOTIFY"]
+
+
+class BoseHeader(TypedDict, total=False):
+    # Requests, responses and notifications each carry a different subset of these keys.
     device: str
     resource: str
     method: str
-    msgtype: BoseHeaderMsgTypeEnum
+    msgtype: BoseHeaderMsgType
     reqID: int
     version: float
     status: int
     token: str
     targetGuid: str
+    userAgent: str
 
 
-class BoseMessage(TypedDict):
+class BoseError(TypedDict, total=False):
+    code: int
+    subcode: int
+    message: str
+    guid: str
+
+
+class _BoseMessageBase(TypedDict):
     header: BoseHeader
-    body: dict
+
+
+class BoseMessage(_BoseMessageBase, total=False):
+    body: Dict[str, Any]
+    error: BoseError
 
 
 # Capabilities
@@ -39,7 +71,7 @@ class Capabilities(TypedDict):
 
 
 # SystemInfo
-class SystemInfo(TypedDict):
+class _SystemInfoBase(TypedDict):
     countryCode: str
     defaultName: str
     limitedFeatures: bool
@@ -52,6 +84,10 @@ class SystemInfo(TypedDict):
     serialNumber: str
     softwareVersion: str
     variantId: int
+
+
+class SystemInfo(_SystemInfoBase, total=False):
+    guid: str
 
 
 # AudioVolume
@@ -165,6 +201,10 @@ class SourceData(TypedDict, total=False):
 
 
 class SourceProperties(TypedDict, total=False):
+    activationKeyRequired: bool
+    deviceTypeRequired: bool
+    friendlyNameRequired: bool
+    inputRouteRequired: bool
     supportedActivationKeys: List[str]
     supportedDeviceTypes: List[str]
     supportedFriendlyNames: List[str]
@@ -181,11 +221,11 @@ class AudioProperties(TypedDict, total=False):
     max: int
     min: int
     step: int
-    supportedPersistence: bool
+    supportedPersistence: List[PersistenceValue]
 
 
 class Audio(TypedDict, total=False):
-    persistence: bool
+    persistence: PersistenceValue
     properties: Optional[AudioProperties]
     value: int
 
@@ -200,9 +240,14 @@ class AccessoryData(TypedDict, total=False):
     wireless: bool
 
 
+class AccessoriesFlags(TypedDict, total=False):
+    rears: bool
+    subs: bool
+
+
 class Accessories(TypedDict, total=False):
-    controllable: Optional[dict]
-    enabled: Optional[dict]
+    controllable: AccessoriesFlags
+    enabled: AccessoriesFlags
     pairing: bool
     rears: Optional[List[AccessoryData]]
     subs: Optional[List[AccessoryData]]
@@ -221,12 +266,12 @@ class Battery(TypedDict, total=False):
 
 # AudioMode
 class AudioModeProperties(TypedDict, total=False):
-    supportedPersistence: List[str]
+    supportedPersistence: List[PersistenceValue]
     supportedValues: List[str]
 
 
 class AudioMode(TypedDict):
-    persistence: str
+    persistence: PersistenceValue
     properties: AudioModeProperties
     value: str
 
@@ -252,23 +297,23 @@ class RebroadcastLatencyMode(TypedDict):
 
 
 # Active Groups
-class ProductStateEnum(enumerate):
+class ProductStateEnum(_StrEnum):
     WAITING = "WAITING"
     MASTER = "MASTER"
 
 
 class ProductState(TypedDict):
     productId: str
-    status: ProductStateEnum
+    status: str  # see ProductStateEnum; not exhaustive
 
 
-class ProductRoleEnum(enumerate):
+class ProductRoleEnum(_StrEnum):
     NORMAL = "NORMAL"
 
 
 class Product(TypedDict):
     productId: str
-    role: ProductRoleEnum
+    role: str  # see ProductRoleEnum; not exhaustive
 
 
 class ActiveGroup(TypedDict):
@@ -287,7 +332,7 @@ class SystemTimeout(TypedDict):
 
 
 # CEC Settings
-class CecSettingsSupportedValuesEnum(enumerate):
+class CecSettingsSupportedValuesEnum(_StrEnum):
     ON = "ON"
     OFF = "OFF"
     ALTERNATE_ON = "ALTERNATE_ON"
@@ -298,12 +343,17 @@ class CecSettingsSupportedValuesEnum(enumerate):
     ALTMODE_7 = "ALTMODE_7"
 
 
+CecMode = Literal[
+    "ON", "OFF", "ALTERNATE_ON", "ALTMODE_3", "ALTMODE_4", "ALTMODE_5", "ALTMODE_6", "ALTMODE_7"
+]
+
+
 class CecSettingsProperties(TypedDict, total=False):
-    supportedModes: List[CecSettingsSupportedValuesEnum]
+    supportedModes: List[CecMode]
 
 
 class CecSettings(TypedDict):
-    mode: CecSettingsSupportedValuesEnum
+    mode: CecMode
     properties: CecSettingsProperties
 
 
@@ -357,12 +407,12 @@ class ProductSettings(TypedDict):
     timezone: str
 
 
-class NetworkStateEnum(enumerate):
+class NetworkStateEnum(_StrEnum):
     DOWN = "DOWN"
     UP = "UP"
 
 
-class NetworkTypeEnum(enumerate):
+class NetworkTypeEnum(_StrEnum):
     WIRED_USB = "WIRED_USB"
     WIRED_ETH = "WIRED_ETH"
     WIRELESS = "WIRELESS"
@@ -373,12 +423,19 @@ class IpInfo(TypedDict):
     subnetMask: str
 
 
-class NetworkInterface(TypedDict):
-    ipInfo: Optional[IpInfo]
+NetworkState = Literal["DOWN", "UP"]
+NetworkType = Literal["WIRED_USB", "WIRED_ETH", "WIRELESS"]
+
+
+class _NetworkInterfaceBase(TypedDict):
     macAddress: str
     name: str
-    state: NetworkStateEnum
-    type: NetworkTypeEnum
+    state: NetworkState
+    type: NetworkType
+
+
+class NetworkInterface(_NetworkInterfaceBase, total=False):
+    ipInfo: IpInfo  # absent while the interface is down
 
 
 class NetworkStatus(TypedDict):
@@ -401,7 +458,8 @@ class BluetoothSinkList(TypedDict):
 
 
 # Bluetooth Sink Status
-class BluetoothSinkStatusEnum(enumerate):
+class BluetoothSinkStatusEnum(_StrEnum):
+    APP_INACTIVE = "APP_INACTIVE"
     APP_PAIRABLE = "APP_PAIRABLE"
     APP_CONNECTED = "APP_CONNECTED"
     DEVICE_CONNECTING = "DEVICE_CONNECTING"
@@ -410,10 +468,21 @@ class BluetoothSinkStatusEnum(enumerate):
     DEVICE_DISCONNECTED = "DEVICE_DISCONNECTED"
 
 
+BluetoothSinkStatusValue = Literal[
+    "APP_INACTIVE",
+    "APP_PAIRABLE",
+    "APP_CONNECTED",
+    "DEVICE_CONNECTING",
+    "DEVICE_DISCONNECTING",
+    "DEVICE_CONNECTED",
+    "DEVICE_DISCONNECTED",
+]
+
+
 class BluetoothSinkStatus(TypedDict, total=False):
     activeDevice: str
     devices: List[BluetoothDevice]
-    status: BluetoothSinkStatusEnum
+    status: BluetoothSinkStatusValue
 
 
 # Bluetooth Source Status
@@ -422,7 +491,7 @@ class BluetoothSourceStatus(TypedDict):
 
 
 # Bluetooth Connection Status (for notifications)
-class BluetoothConnectionStatusEnum(enumerate):
+class BluetoothConnectionStatusEnum(_StrEnum):
     DEVICE_CONNECTING = "DEVICE_CONNECTING"
     DEVICE_DISCONNECTING = "DEVICE_DISCONNECTING"
     DEVICE_CONNECTED = "DEVICE_CONNECTED"
@@ -433,11 +502,13 @@ class BluetoothConnectionStatus(TypedDict):
     deviceClass: str
     mac: str
     name: str
-    status: BluetoothConnectionStatusEnum
+    status: Literal[
+        "DEVICE_CONNECTING", "DEVICE_DISCONNECTING", "DEVICE_CONNECTED", "DEVICE_DISCONNECTED"
+    ]
 
 
 # Bluetooth Pair Status (for notifications)
-class BluetoothPairStatusEnum(enumerate):
+class BluetoothPairStatusEnum(_StrEnum):
     PAIRING = "PAIRING"
     PAIRED = "PAIRED"
     UNPAIRED = "UNPAIRED"
@@ -445,18 +516,214 @@ class BluetoothPairStatusEnum(enumerate):
 
 class BluetoothPairStatus(TypedDict):
     mac: str
-    status: BluetoothPairStatusEnum
+    status: Literal["PAIRING", "PAIRED", "UNPAIRED"]
 
 
 # WiFi Status
-class WifiStateEnum(enumerate):
+class WifiStateEnum(_StrEnum):
     WIFI_STATION_CONNECTED = "WIFI_STATION_CONNECTED"
     WIFI_STATION_DISCONNECTED = "WIFI_STATION_DISCONNECTED"
 
 
-class WifiStatus(TypedDict):
+class _WifiStatusBase(TypedDict):
     frequencyKhz: int
     signalDbm: int
     signalDbmLevel: str
     ssid: str
-    state: WifiStateEnum
+    state: str  # see WifiStateEnum; not exhaustive
+
+
+class WifiStatus(_WifiStatusBase, total=False):
+    radioBand: str  # e.g. "WIFI_RADIO_BAND_5GHZ"
+
+
+# /audio/subwooferPolarity
+SubwooferPolarityValue = Literal["POLARITY_IN_PHASE", "POLARITY_OUT_OF_PHASE"]
+
+
+class SubwooferPolarityProperties(TypedDict, total=False):
+    supportedPolarity: List[SubwooferPolarityValue]
+
+
+class SubwooferPolarity(TypedDict, total=False):
+    properties: SubwooferPolarityProperties
+    value: SubwooferPolarityValue
+
+
+# /audio/autoVolume (values: NORMAL, AUTO) and /audio/contentType
+# (values: UNSPECIFIED, AUDIO, VIDEO) share the shape of /audio/mode.
+AudioChoice = AudioMode
+
+
+# /audio/eqSelect
+class EqSelectProperties(TypedDict, total=False):
+    supportedModes: List[str]  # e.g. EQ_OFF, EQ_RETAIL_A, EQ_RETAIL_B, EQ_AIQ_A
+
+
+class EqSelect(TypedDict, total=False):
+    mode: str
+    properties: EqSelectProperties
+    storedEQValid: bool
+
+
+# /audio/format
+class AudioFormat(TypedDict, total=False):
+    channels: str
+    format: str
+    type: str  # e.g. AUDIO_FORMAT_UNKNOWN
+
+
+# /system/power/mode/opticalAutoWake, /system/power/mode/tvAudioPriority
+class EnabledSetting(TypedDict):
+    enabled: bool
+
+
+# /system/power/macro
+class PowerMacro(TypedDict):
+    enabled: bool
+    powerOnTv: bool
+
+
+# /system/productName
+class ProductName(TypedDict):
+    name: str
+
+
+# /system/state (e.g. IDLE, NETWORK_STANDBY) and /operationalModeState (e.g. ON_MAIN)
+class SystemState(TypedDict):
+    state: str
+
+
+# /system/update/status
+class SystemUpdateStatus(TypedDict, total=False):
+    availableVersion: str
+    bytesDownloaded: int
+    bytesToDownload: int
+    currentStatusTimestamp: str
+    deadline: str
+    deferrable: bool
+    estimatedInstallDuration: int
+    localUpdate: bool
+    pendingUpdate: bool
+    percent: int
+    previousStatus: str
+    previousStatusTimestamp: str
+    status: str  # e.g. UP_TO_DATE, CHECKING_FOR_CLOUD_UPDATE
+
+
+# /cast/settings
+class CastSettings(TypedDict, total=False):
+    collectData: bool
+    isEnable: bool
+
+
+# /ui/lightbar
+class LightbarValue(TypedDict, total=False):
+    repeat: bool
+    transition: str
+    value: str
+
+
+class LightbarProperties(TypedDict, total=False):
+    supportedTransitions: List[str]
+    supportedValues: List[str]
+
+
+class Lightbar(TypedDict, total=False):
+    currentValue: LightbarValue  # absent when no animation is active
+    properties: LightbarProperties
+
+
+# /system/timeZone
+class TimeZone(TypedDict):
+    timeZone: str
+
+
+# /system/language
+class LanguageProperties(TypedDict, total=False):
+    supported_language_codes: List[str]
+
+
+class Language(TypedDict, total=False):
+    code: str
+    properties: LanguageProperties
+
+
+# /network/wanStatus
+class WanStatus(TypedDict):
+    isConnected: bool
+
+
+# /network/wifi/profile
+class WifiProfile(TypedDict, total=False):
+    bssid: str
+    doNotPersist: bool
+    hidden: bool
+    security: str
+    ssid: str
+
+
+class WifiProfiles(TypedDict):
+    profiles: List[WifiProfile]
+
+
+# /voice/settings
+class VoiceSetting(TypedDict, total=False):
+    enabled: bool
+    locale: str
+    service: str
+
+
+class VoiceSettings(TypedDict):
+    settings: List[VoiceSetting]
+
+
+# /bluetooth/macAddr, /bluetooth/sink/macAddr
+class BluetoothMacAddress(TypedDict):
+    mac: str
+
+
+# /bluetooth/deviceMode
+class BluetoothDeviceMode(TypedDict):
+    mode: str  # e.g. NONE, CONNECTABLE
+
+
+# /bluetooth/source/list
+class BluetoothSourceList(TypedDict):
+    devices: List[BluetoothDevice]
+
+
+# /device/configuredDevices
+class DeviceRoutingInfo(TypedDict, total=False):
+    availableInputs: List[str]
+    cloudProductStateSynced: bool
+    input: str
+    keymapReceived: bool
+    parentId: str
+
+
+class DeviceConfig(TypedDict, total=False):
+    activationKey: str
+    friendlyName: str
+    routingInfo: DeviceRoutingInfo
+
+
+class DeviceConfigStatus(TypedDict, total=False):
+    configType: str
+    isCompleted: bool
+    isRequired: bool
+
+
+class DeviceConfiguration(TypedDict, total=False):
+    config: DeviceConfig
+    id: str
+    status: List[DeviceConfigStatus]
+
+
+class ConfiguredDevices(TypedDict):
+    configurations: List[DeviceConfiguration]
+
+
+# /content/nowPlaying/shuffle and /repeat
+ShuffleValue = Literal["ON", "OFF"]
+RepeatValue = Literal["ONE", "ALL", "OFF"]
