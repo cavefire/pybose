@@ -11,6 +11,7 @@ from unittest.mock import patch
 from pybose.BoseSpeaker import (
     BoseSpeaker,
     BoseAuth,
+    BoseAuthMissingException,
     BoseInvalidAudioSettingException,
     BoseRequestException,
 )
@@ -1310,10 +1311,11 @@ async def test_set_audio_setting_invalid():
 @pytest.mark.parametrize(
     ("enable", "resource"), [(True, "/cast/setup"), (False, "/cast/teardown")]
 )
-async def test_set_chromecast_sends_the_person_id(enable, resource):
-    """The Bose person ID of the logged-in account is sent to the speaker."""
+@pytest.mark.parametrize("expires_in", [3600, -3600], ids=["valid", "expired"])
+async def test_set_chromecast_sends_the_person_id(enable, resource, expires_in):
+    """The Bose person ID is sent without checking or refreshing the token."""
     auth = BoseAuth()
-    token = jwt.encode({"exp": int(time.time()) + 3600}, "key", algorithm="HS256")
+    token = jwt.encode({"exp": int(time.time()) + expires_in}, "key", algorithm="HS256")
     auth.set_access_token(token, "dummy_refresh_token", "person123")
     bose = BoseSpeaker(bose_auth=auth, host="localhost")
     requests = []
@@ -1323,8 +1325,19 @@ async def test_set_chromecast_sends_the_person_id(enable, resource):
         return {"resetCastAccount": False}
 
     bose._request = fake_request  # type: ignore
-    assert await bose.set_chromecast(enable) == {"resetCastAccount": False}
+    with patch.object(auth, "do_token_refresh") as refresh:
+        assert await bose.set_chromecast(enable) == {"resetCastAccount": False}
     assert requests == [(resource, "PUT", {"bosePersonID": "person123"})]
+    refresh.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_set_chromecast_without_token_raises():
+    """Without a stored token there is no person ID to send."""
+    bose = BoseSpeaker(bose_auth=BoseAuth(), host="localhost")
+
+    with pytest.raises(BoseAuthMissingException):
+        await bose.set_chromecast(True)
 
 
 class BlockingWebsocket:

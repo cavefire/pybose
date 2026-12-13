@@ -1020,11 +1020,10 @@ class BoseSpeaker:
 
     async def set_chromecast(self, enable: bool = True) -> Dict[str, Any]:
         """Enable Chromecast on the device (PUT /cast/setup)."""
-        if self._bose_auth is None:
+        cached = self._bose_auth.getCachedToken() if self._bose_auth else None
+        if cached is None:
             raise BoseAuthMissingException()
-        body: Dict[str, Any] = {
-            "bosePersonID": self._bose_auth.getControlToken().get("bose_person_id")
-        }
+        body: Dict[str, Any] = {"bosePersonID": cached.get("bose_person_id")}
         return await self._request(
             "/cast/setup" if enable else "/cast/teardown", "PUT", body
         )
