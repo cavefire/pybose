@@ -1,5 +1,6 @@
 # test_pybose.BoseAuth.py
 
+import importlib
 import json
 import logging
 import time
@@ -348,7 +349,7 @@ def test_fetch_product_information():
         mock_resp.json.return_value = dummy_response
         mock_get.return_value = mock_resp
         # Patch BoseApiProduct so that it returns the dictionary passed to it.
-        with patch('pybose.BoseAuth.BoseApiProduct', side_effect=lambda **kwargs: kwargs):
+        with patch.object(importlib.import_module('pybose.BoseAuth'), 'BoseApiProduct', side_effect=lambda **kwargs: kwargs):
             result = auth.fetchProductInformation("test_gwid")
             assert result["productID"] == "test_product"
 

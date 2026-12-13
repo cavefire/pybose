@@ -1,9 +1,12 @@
+import importlib
 import time
 import pytest
 from unittest.mock import patch
 from zeroconf import ServiceStateChange
 
 from pybose.BoseDiscovery import BoseDiscovery
+
+discovery_module = importlib.import_module("pybose.BoseDiscovery")
 
 # Fake service info object with the minimal interface required.
 class FakeServiceInfo:
@@ -78,10 +81,10 @@ def test_discover_devices():
     fake_info = FakeServiceInfo(guid=b"fake-guid", addresses=["10.0.0.1"])
     fake_zeroconf = FakeZeroconf(service_info=fake_info)
     # Patch ServiceBrowser in the BoseDiscovery module so it uses our FakeServiceBrowser.
-    with patch("pybose.BoseDiscovery.ServiceBrowser", new=FakeServiceBrowser):
+    with patch.object(discovery_module, "ServiceBrowser", new=FakeServiceBrowser):
         discovery = BoseDiscovery(zeroconf=fake_zeroconf)
         # Patch time.sleep to avoid actual waiting.
-        with patch("pybose.BoseDiscovery.time.sleep", return_value=None):
+        with patch.object(discovery_module.time, "sleep", return_value=None):
             devices = discovery.discover_devices(timeout=0)
     assert devices == [{"GUID": "fake-guid", "IP": "10.0.0.1"}]
 
@@ -89,9 +92,7 @@ def test_discover_devices_stops_the_browser_and_keeps_a_shared_zeroconf():
     """A shared Zeroconf ignores close(), so the browser has to be cancelled itself."""
     FakeServiceBrowser.instances.clear()
     shared = FakeZeroconf(service_info=FakeServiceInfo(guid=b"g", addresses=["10.0.0.1"]))
-    with patch("pybose.BoseDiscovery.ServiceBrowser", new=FakeServiceBrowser), patch(
-        "pybose.BoseDiscovery.time.sleep", return_value=None
-    ):
+    with patch.object(discovery_module, "ServiceBrowser", new=FakeServiceBrowser), patch.object(discovery_module.time, "sleep", return_value=None):
         for _ in range(3):
             BoseDiscovery(zeroconf=shared).discover_devices(timeout=0)
 
@@ -102,9 +103,7 @@ def test_discover_devices_stops_the_browser_and_keeps_a_shared_zeroconf():
 def test_discover_devices_closes_its_own_zeroconf():
     """A Zeroconf created by BoseDiscovery is still closed afterwards."""
     own = FakeZeroconf()
-    with patch("pybose.BoseDiscovery.Zeroconf", return_value=own), patch(
-        "pybose.BoseDiscovery.ServiceBrowser", new=FakeServiceBrowser
-    ), patch("pybose.BoseDiscovery.time.sleep", return_value=None):
+    with patch.object(discovery_module, "Zeroconf", return_value=own), patch.object(discovery_module, "ServiceBrowser", new=FakeServiceBrowser), patch.object(discovery_module.time, "sleep", return_value=None):
         BoseDiscovery().discover_devices(timeout=0)
 
     assert own.closed
