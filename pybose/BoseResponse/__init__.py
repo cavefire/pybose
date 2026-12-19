@@ -150,6 +150,12 @@ from .devices import (
     ControllableDevice,
     AssumedDevices,
     DeviceConfigValue,
+    RemoteIntegrationAction,
+    RemoteIntegrationResult,
+    RemoteIntegrationProperties,
+    RemoteIntegration,
+    RemoteBrandList,
+    RemoteDirectEntry,
 )
 
 __all__ = [
@@ -280,4 +286,10 @@ __all__ = [
     "ControllableDevice",
     "AssumedDevices",
     "DeviceConfigValue",
+    "RemoteIntegrationAction",
+    "RemoteIntegrationResult",
+    "RemoteIntegrationProperties",
+    "RemoteIntegration",
+    "RemoteBrandList",
+    "RemoteDirectEntry",
 ]

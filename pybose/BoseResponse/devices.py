@@ -149,3 +149,51 @@ class AssumedDevices(TypedDict):
 
 # /device/configure/cableInfo takes the same message as DeviceConfiguration.config
 DeviceConfigValue = DeviceConfig
+
+
+# /remote/integration (QuickSet: set up the remote for a TV or other device)
+RemoteIntegrationAction = Literal[
+    "ACTION_START",
+    "ACTION_CANCEL",
+    "ACTION_USER_RESPONSE",
+    "ACTION_SEND_KEY",
+    "ACTION_COMPLETE",
+]
+
+
+RemoteIntegrationResult = Literal[
+    "LAST_RESULT_SUCCESS",
+    "LAST_RESULT_ERROR",
+    "LAST_RESULT_CONTINUE",
+    "LAST_RESULT_NONE",
+]
+
+
+class RemoteIntegrationProperties(TypedDict, total=False):
+    supportedActions: List[str]
+    supportedInputRoutes: List[str]
+
+
+class RemoteIntegration(TypedDict, total=False):
+    sessionActive: bool
+    lastResult: RemoteIntegrationResult
+    totalKeys: int
+    numTested: int
+    numCompleted: int
+    nextKeyToTest: str
+    ciCode: str
+    properties: RemoteIntegrationProperties
+
+
+# /remote/integration/brandList
+class RemoteBrandList(TypedDict, total=False):
+    brandList: List[str]
+
+
+# /remote/integration/directEntry
+class RemoteDirectEntry(TypedDict, total=False):
+    deviceType: str
+    brand: str
+    model: str
+    ciCode: str
+    lastResult: RemoteIntegrationResult
