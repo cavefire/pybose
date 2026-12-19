@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, cast
+from typing import Any, Dict, List, Optional, cast
 
 from .. import BoseResponse as BR
 from .base import SpeakerBase
@@ -59,3 +59,36 @@ class GroupingMixin(SpeakerBase):
     async def stop_active_groups(self) -> Dict[str, Any]:
         """Stop all active groups."""
         return await self._request("/grouping/activeGroups", "DELETE")
+
+    async def get_active_group_status(
+        self, active_group_id: str, group_type: Optional[BR.GroupType] = None
+    ) -> BR.ActiveGroupStatus:
+        """Retrieve the status of an active group (see get_active_groups)."""
+        body: Dict[str, Any] = {"activeGroupId": active_group_id}
+        if group_type is not None:
+            body["groupType"] = group_type
+        return cast(
+            BR.ActiveGroupStatus,
+            await self._request("/grouping/activeGroups/status", "GET", body),
+        )
+
+    async def get_active_group_product_status(
+        self, active_group_id: str, group_type: Optional[BR.GroupType] = None
+    ) -> BR.ProductGroupStatus:
+        """Retrieve this device's status in an active group."""
+        body: Dict[str, Any] = {"activeGroupId": active_group_id}
+        if group_type is not None:
+            body["groupType"] = group_type
+        return cast(
+            BR.ProductGroupStatus,
+            await self._request("/grouping/activeGroups/productStatus", "GET", body),
+        )
+
+    async def leave_active_group(
+        self, active_group_id: str, reason: Optional[str] = None
+    ) -> Dict[str, Any]:
+        """Remove this device from an active group, leaving the others playing."""
+        body: Dict[str, Any] = {"activeGroupId": active_group_id}
+        if reason is not None:
+            body["reason"] = reason
+        return await self._request("/grouping/activeGroups/leave", "POST", body)

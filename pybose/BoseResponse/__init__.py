@@ -102,6 +102,14 @@ from .grouping import (
     ProductRoleEnum,
     Product,
     ActiveGroup,
+    GroupType,
+    GroupProductState,
+    GroupRole,
+    GroupProductStatus,
+    GroupProduct,
+    GroupReference,
+    ActiveGroupStatus,
+    ProductGroupStatus,
 )
 from .network import (
     NetworkStateEnum,
@@ -312,4 +320,12 @@ __all__ = [
     "FavoriteValue",
     "RatingValue",
     "TextResponse",
+    "GroupType",
+    "GroupProductState",
+    "GroupRole",
+    "GroupProductStatus",
+    "GroupProduct",
+    "GroupReference",
+    "ActiveGroupStatus",
+    "ProductGroupStatus",
 ]

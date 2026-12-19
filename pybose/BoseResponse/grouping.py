@@ -1,6 +1,6 @@
 """Active groups (multi-room)."""
 
-from typing import List, TypedDict
+from typing import List, Literal, TypedDict
 from .common import _StrEnum
 
 
@@ -31,3 +31,60 @@ class ActiveGroup(TypedDict):
     name: str
     productStates: List[ProductState]
     products: List[Product]
+
+
+# /grouping/activeGroups/status and /productStatus
+GroupType = Literal["AD_HOC", "NAMED", "STEREO", "HOME_THEATER"]
+
+
+GroupProductState = Literal[
+    "PUPPET", "MASTER", "JOINING", "OFFLINE", "EXITED", "WAITING", "EXITING", "DISABLED"
+]
+
+
+GroupRole = Literal[
+    "NORMAL",
+    "STEREO_LEFT",
+    "STEREO_RIGHT",
+    "SUB",
+    "REAR_LEFT",
+    "REAR_RIGHT",
+    "FRONT_LEFT",
+    "FRONT_RIGHT",
+    "STANDALONE",
+]
+
+
+class GroupProductStatus(TypedDict, total=False):
+    productId: str
+    status: GroupProductState
+    role: GroupRole
+
+
+class GroupProduct(TypedDict, total=False):
+    productId: str
+    role: GroupRole
+
+
+class GroupReference(TypedDict, total=False):
+    groupId: str
+    groupType: GroupType
+
+
+class ActiveGroupStatus(TypedDict, total=False):
+    activeGroupId: str
+    name: str
+    groupMasterId: str
+    productStatus: List[GroupProductStatus]
+    products: List[GroupProduct]
+    groups: List[GroupReference]
+    customizedName: bool
+    groupType: GroupType
+
+
+class ProductGroupStatus(TypedDict, total=False):
+    productId: str
+    status: GroupProductState
+    activeGroupId: str
+    reason: str
+    disabled: bool
