@@ -85,6 +85,9 @@ from .accessories import (
     AccessoryData,
     AccessoriesFlags,
     Accessories,
+    AdaptIQAction,
+    AdaptIQProperties,
+    AdaptIQStatus,
 )
 from .grouping import (
     ProductStateEnum,
@@ -292,4 +295,7 @@ __all__ = [
     "RemoteIntegration",
     "RemoteBrandList",
     "RemoteDirectEntry",
+    "AdaptIQAction",
+    "AdaptIQProperties",
+    "AdaptIQStatus",
 ]

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Optional, cast
+from typing import Any, Dict, Optional, cast
 
 from .. import BoseResponse as BR
 from .base import SpeakerBase
@@ -30,3 +30,27 @@ class AccessoriesMixin(SpeakerBase):
                 rears_enabled = enabled.get("rears")
         body = {"enabled": {"rears": rears_enabled, "subs": subs_enabled}}
         return cast(BR.Accessories, await self._request("/accessories", "PUT", body))
+
+    async def get_adaptiq(self) -> BR.AdaptIQStatus:
+        """Retrieve the ADAPTiQ room calibration state."""
+        return cast(BR.AdaptIQStatus, await self._request("/adaptiq", "GET"))
+
+    async def set_adaptiq(
+        self, action: BR.AdaptIQAction, mode: Optional[str] = None
+    ) -> BR.AdaptIQStatus:
+        """Start (ACTION_ENTER), step through or cancel ADAPTiQ calibration.
+
+        Calibration needs the ADAPTiQ headset connected to the device.
+        """
+        body: Dict[str, Any] = {"action": action}
+        if mode is not None:
+            body["mode"] = mode
+        return cast(BR.AdaptIQStatus, await self._request("/adaptiq", "PUT", body))
+
+    async def play_accessory_tones(
+        self, rears: bool = False, subs: bool = False
+    ) -> Dict[str, Any]:
+        """Play test tones on the rear speakers and/or the bass module."""
+        return await self._request(
+            "/accessories/playTones", "PUT", {"rears": rears, "subs": subs}
+        )
