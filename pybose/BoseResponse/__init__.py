@@ -141,6 +141,10 @@ from .bluetooth import (
     BluetoothMacAddress,
     BluetoothDeviceMode,
     BluetoothSourceList,
+    BluetoothProfileId,
+    BluetoothProfileState,
+    BluetoothProfileConnectionStatus,
+    BluetoothProfileStatus,
 )
 from .ui import (
     LightbarValue,
@@ -328,4 +332,8 @@ __all__ = [
     "GroupReference",
     "ActiveGroupStatus",
     "ProductGroupStatus",
+    "BluetoothProfileId",
+    "BluetoothProfileState",
+    "BluetoothProfileConnectionStatus",
+    "BluetoothProfileStatus",
 ]

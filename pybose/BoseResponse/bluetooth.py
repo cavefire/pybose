@@ -91,3 +91,35 @@ class BluetoothDeviceMode(TypedDict):
 # /bluetooth/source/list
 class BluetoothSourceList(TypedDict):
     devices: List[BluetoothDevice]
+
+
+# /bluetooth/source/profileStatus (notification only)
+BluetoothProfileId = Literal[
+    "PROFILE_ID_AVRCP",
+    "PROFILE_ID_HFAG",
+    "PROFILE_ID_A2DP",
+    "PROFILE_ID_SPP",
+    "PROFILE_ID_BROADCAST_SOURCE",
+]
+
+
+BluetoothProfileState = Literal[
+    "PROFILE_DISCONNECTED",
+    "PROFILE_DISCONNECTING",
+    "PROFILE_CONNECTING",
+    "PROFILE_CONNECTED",
+    "PROFILE_CONNECTION_TIMEOUT",
+    "PROFILE_UNINITIALIZED",
+]
+
+
+class BluetoothProfileConnectionStatus(TypedDict, total=False):
+    profile: BluetoothProfileId
+    status: BluetoothProfileState
+
+
+class BluetoothProfileStatus(TypedDict, total=False):
+    mac: str
+    profile: BluetoothProfileId
+    status: BluetoothProfileState
+    summary: List[BluetoothProfileConnectionStatus]
