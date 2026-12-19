@@ -91,16 +91,16 @@ class BoseSpeaker(
         self._url: str = f"wss://{self._host}:8082/?product=Madrid-iOS:31019F02-F01F-4E73-B495-B96D33AD3664"
         self._responses: List[BR.BoseMessage] = []
         self._stop_event: Event = Event()
-        self._receiver_task: Optional[asyncio.Task] = None
+        self._receiver_task: Optional[asyncio.Task[None]] = None
         self._receivers: Dict[int, Callable[[BR.BoseMessage], None]] = {}
         self._subscribed_resources: List[str] = []
-        self._message_queue: asyncio.Queue = asyncio.Queue()
+        self._message_queue: asyncio.Queue[BR.BoseMessage] = asyncio.Queue()
         self._capabilities: Optional[BR.Capabilities] = None
         self._auto_reconnect = auto_reconnect
         self._bose_auth: Optional[BoseAuth] = bose_auth
         self._on_exception = on_exception
         self._connected = False
-        self._connecting: Optional[asyncio.Task] = None
+        self._connecting: Optional[asyncio.Future[None]] = None
 
     async def connect(self) -> None:
         """Connect to the WebSocket and start the receiver loop.
