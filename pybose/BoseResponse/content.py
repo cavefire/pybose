@@ -167,3 +167,15 @@ ShuffleValue = Literal["ON", "OFF"]
 
 
 RepeatValue = Literal["ONE", "ALL", "OFF"]
+
+
+# /content/nowPlaying/favorite and /rating
+FavoriteValue = Literal["YES", "NO"]
+
+
+RatingValue = Literal["UP", "DOWN", "UNRATED"]
+
+
+# /content/selectLastSource and /content/selectLastStreamingSource
+class TextResponse(TypedDict):
+    text: str

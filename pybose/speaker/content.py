@@ -111,3 +111,33 @@ class ContentMixin(SpeakerBase):
         return await self._request(
             "/cast/setup" if enable else "/cast/teardown", "PUT", body
         )
+
+    async def set_favorite(self, favorite: bool) -> BR.ContentNowPlaying:
+        """Mark the current track as a favorite, or remove the mark."""
+        value: BR.FavoriteValue = "YES" if favorite else "NO"
+        return cast(
+            BR.ContentNowPlaying,
+            await self._request(
+                "/content/nowPlaying/favorite", "POST", {"favorite": value}
+            ),
+        )
+
+    async def set_rating(self, rating: BR.RatingValue) -> BR.ContentNowPlaying:
+        """Rate the current track (UP, DOWN or UNRATED)."""
+        return cast(
+            BR.ContentNowPlaying,
+            await self._request("/content/nowPlaying/rating", "POST", {"rating": rating}),
+        )
+
+    async def select_last_source(self) -> BR.TextResponse:
+        """Switch back to the last source (this is a GET, but it changes the source)."""
+        return cast(
+            BR.TextResponse, await self._request("/content/selectLastSource", "GET")
+        )
+
+    async def select_last_streaming_source(self) -> BR.TextResponse:
+        """Switch back to the last streaming source (this is a GET, but it changes the source)."""
+        return cast(
+            BR.TextResponse,
+            await self._request("/content/selectLastStreamingSource", "GET"),
+        )

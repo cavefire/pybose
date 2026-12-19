@@ -84,6 +84,9 @@ from .content import (
     CastSettings,
     ShuffleValue,
     RepeatValue,
+    FavoriteValue,
+    RatingValue,
+    TextResponse,
 )
 from .accessories import (
     AccessoryData,
@@ -306,4 +309,7 @@ __all__ = [
     "MountOrientation",
     "UpmixerSelectProperties",
     "UpmixerSelect",
+    "FavoriteValue",
+    "RatingValue",
+    "TextResponse",
 ]
