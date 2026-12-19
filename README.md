@@ -183,12 +183,17 @@ Constructor options:
 |---|---|
 | Connection | `connect`, `disconnect`, `is_connected`, `subscribe`, `attach_receiver`, `detach_receiver`, `get_capabilities`, `has_capability`, `get_device_id` |
 | System | `get_system_info`, `get_power_state`, `set_power_state`, `get_system_timeout`, `set_system_timeout`, `get_product_settings`, `get_network_status`, `get_wifi_status`, `get_battery_status` |
-| Volume and playback | `get_audio_volume`, `set_audio_volume`, `set_audio_volume_muted`, `get_now_playing`, `play`, `pause`, `skip_next`, `skip_previous`, `seek`, `request_playback_preset` |
-| Sources | `get_sources`, `set_source`, `switch_tv_source`, `set_chromecast` |
-| Sound | `get_audio_setting`, `set_audio_setting`, `get_audio_mode`, `set_audio_mode`, `get_dual_mono_setting`, `set_dual_mono_setting`, `get_rebroadcast_latency_mode`, `set_rebroadcast_latency_mode`, `get_cec_settings`, `set_cec_settings` |
-| Accessories | `get_accessories`, `put_accessories` |
+| Volume and playback | `get_audio_volume`, `set_audio_volume`, `set_audio_volume_muted`, `volume_up`, `volume_down`, `get_now_playing`, `play`, `pause`, `skip_next`, `skip_previous`, `seek`, `request_playback_preset`, `set_favorite`, `set_rating` |
+| Sources | `get_sources`, `set_source`, `switch_tv_source`, `select_last_source`, `select_last_streaming_source`, `set_chromecast` |
+| Sound | `get_audio_setting`, `set_audio_setting`, `get_audio_mode`, `set_audio_mode`, `get_dual_mono_setting`, `set_dual_mono_setting`, `get_rebroadcast_latency_mode`, `set_rebroadcast_latency_mode`, `get_cec_settings`, `set_cec_settings`, `get_mount_orientation`, `set_mount_orientation`, `get_upmixer`, `set_upmixer` |
+| Accessories and calibration | `get_accessories`, `put_accessories`, `play_accessory_tones`, `get_adaptiq`, `set_adaptiq` |
 | Bluetooth | `get_bluetooth_source_status`, `get_bluetooth_sink_status`, `get_bluetooth_sink_list`, `set_bluetooth_sink_pairable`, `connect_bluetooth_sink_device`, `disconnect_bluetooth_sink_device`, `remove_bluetooth_sink_device` |
-| Groups | `get_active_groups`, `set_active_group`, `add_to_active_group`, `remove_from_active_group`, `stop_active_groups` |
+| Groups | `get_active_groups`, `set_active_group`, `add_to_active_group`, `remove_from_active_group`, `stop_active_groups`, `leave_active_group`, `get_active_group_status`, `get_active_group_product_status` |
+| Light bar | `get_lightbar`, `set_lightbar`, `stop_lightbar` |
+| TV and connected devices | `get_configured_devices`, `get_assumed_tvs`, `get_assumed_sources`, `set_device_input`, `set_peripheral_power`, `set_peripheral_channel`, `change_peripheral_channel`, `launch_peripheral_app`, `setup_device`, `configure_device`, `set_device_cable_info`, `remove_device` |
+| Remote setup | `get_remote_integration`, `set_remote_integration`, `get_remote_brand_list`, `set_remote_direct_entry` |
+| Software update | `get_update_status`, `start_update` |
+| Video (HDMI passthrough) | `get_video_format`, `get_hpd_delay`, `set_hpd_delay`, `get_physical_address_mode`, `set_physical_address_mode` |
 
 **Note:** The device supports more. Feel free to add more, or open an issue if you have a specific need.
 
