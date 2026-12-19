@@ -178,6 +178,12 @@ from .devices import (
     RemoteIntegration,
     RemoteBrandList,
     RemoteDirectEntry,
+    VideoFormatValue,
+    VideoFormat,
+    HpdDelayValue,
+    HpdDelayProperties,
+    HpdDelay,
+    PhysicalAddressMode,
 )
 
 __all__ = [
@@ -314,6 +320,12 @@ __all__ = [
     "RemoteIntegration",
     "RemoteBrandList",
     "RemoteDirectEntry",
+    "VideoFormatValue",
+    "VideoFormat",
+    "HpdDelayValue",
+    "HpdDelayProperties",
+    "HpdDelay",
+    "PhysicalAddressMode",
     "AdaptIQAction",
     "AdaptIQProperties",
     "AdaptIQStatus",

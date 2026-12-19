@@ -197,3 +197,30 @@ class RemoteDirectEntry(TypedDict, total=False):
     model: str
     ciCode: str
     lastResult: RemoteIntegrationResult
+
+
+# /video/format, /video/source/hpdDelay, /video/source/physicalAddressMode (e.g. Soundbar 700)
+VideoFormatValue = Literal["VF_1080p", "VF_720p", "VF_480p", "VF_ANY"]
+
+
+class VideoFormat(TypedDict, total=False):
+    format: VideoFormatValue
+
+
+class HpdDelayValue(TypedDict, total=False):
+    value: int
+
+
+class HpdDelayProperties(TypedDict, total=False):
+    max: int
+    min: int
+    step: int
+
+
+class HpdDelay(TypedDict, total=False):
+    properties: HpdDelayProperties
+    delay: HpdDelayValue
+
+
+class PhysicalAddressMode(TypedDict, total=False):
+    saveAddress: bool

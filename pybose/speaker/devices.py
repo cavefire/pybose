@@ -127,3 +127,38 @@ class DevicesMixin(SpeakerBase):
             BR.RemoteDirectEntry,
             await self._request("/remote/integration/directEntry", "PUT", body),
         )
+
+    async def get_video_format(self) -> BR.VideoFormat:
+        """Retrieve the video format of the HDMI output."""
+        return cast(BR.VideoFormat, await self._request("/video/format", "GET"))
+
+    async def get_hpd_delay(self) -> BR.HpdDelay:
+        """Retrieve the HDMI hot plug detect delay and its range."""
+        return cast(BR.HpdDelay, await self._request("/video/source/hpdDelay", "GET"))
+
+    async def set_hpd_delay(self, value: int) -> BR.HpdDelay:
+        """Set the HDMI hot plug detect delay (see get_hpd_delay for the range)."""
+        return cast(
+            BR.HpdDelay,
+            await self._request("/video/source/hpdDelay", "PUT", {"value": value}),
+        )
+
+    async def get_physical_address_mode(self) -> BR.PhysicalAddressMode:
+        """Retrieve whether the HDMI-CEC physical address is kept."""
+        return cast(
+            BR.PhysicalAddressMode,
+            await self._request("/video/source/physicalAddressMode", "GET"),
+        )
+
+    async def set_physical_address_mode(
+        self, save_address: bool
+    ) -> BR.PhysicalAddressMode:
+        """Keep (True) or renegotiate (False) the HDMI-CEC physical address."""
+        return cast(
+            BR.PhysicalAddressMode,
+            await self._request(
+                "/video/source/physicalAddressMode",
+                "PUT",
+                {"saveAddress": save_address},
+            ),
+        )
