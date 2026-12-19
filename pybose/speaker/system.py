@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import cast
+from typing import Any, Dict, cast
 
 from .. import BoseResponse as BR
 from .base import SpeakerBase
@@ -130,3 +130,7 @@ class SystemMixin(SpeakerBase):
     async def get_voice_settings(self) -> BR.VoiceSettings:
         """Retrieve the voice assistant settings."""
         return cast(BR.VoiceSettings, await self._request("/voice/settings", "GET"))
+
+    async def start_update(self, delay: int = 0) -> Dict[str, Any]:
+        """Install an available software update (see get_update_status), after delay seconds."""
+        return await self._request("/system/update/start", "PUT", {"delay": delay})
