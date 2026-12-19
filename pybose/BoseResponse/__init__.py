@@ -128,6 +128,8 @@ from .ui import (
     LightbarValue,
     LightbarProperties,
     Lightbar,
+    LightbarTransition,
+    LightbarAnimation,
 )
 from .devices import (
     DeviceRoutingInfo,
@@ -250,4 +252,6 @@ __all__ = [
     "DeviceConfigStatus",
     "DeviceConfiguration",
     "ConfiguredDevices",
+    "LightbarTransition",
+    "LightbarAnimation",
 ]
