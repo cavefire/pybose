@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Union, cast
+from typing import Any, Dict, Optional, Union, cast
 
 from .. import BoseResponse as BR
 from .base import SpeakerBase
@@ -141,3 +141,47 @@ class AudioMixin(SpeakerBase):
     async def get_audio_format(self) -> BR.AudioFormat:
         """Retrieve the format of the current input signal."""
         return cast(BR.AudioFormat, await self._request("/audio/format", "GET"))
+
+    async def get_mount_orientation(self) -> BR.MountOrientation:
+        """Retrieve whether the soundbar is set up on a table or the wall."""
+        return cast(
+            BR.MountOrientation, await self._request("/audio/mountOrientation", "GET")
+        )
+
+    async def set_mount_orientation(self, orientation: str) -> BR.MountOrientation:
+        """Set the mount orientation (see properties.supportedOrientations)."""
+        return cast(
+            BR.MountOrientation,
+            await self._request(
+                "/audio/mountOrientation", "PUT", {"orientation": orientation}
+            ),
+        )
+
+    async def get_upmixer(self) -> BR.UpmixerSelect:
+        """Retrieve the selected upmixer (Bose or Dolby)."""
+        return cast(
+            BR.UpmixerSelect, await self._request("/audio/upmixerSelect", "GET")
+        )
+
+    async def set_upmixer(self, value: str) -> BR.UpmixerSelect:
+        """Select the upmixer (see properties.supportedValues)."""
+        return cast(
+            BR.UpmixerSelect,
+            await self._request("/audio/upmixerSelect", "PUT", {"value": value}),
+        )
+
+    async def volume_up(self, delta: Optional[int] = None) -> BR.AudioVolume:
+        """Raise the volume by one step, or by delta."""
+        body: Dict[str, Any] = {} if delta is None else {"delta": delta}
+        return cast(
+            BR.AudioVolume,
+            await self._request("/audio/volume/increment", "PUT", body),
+        )
+
+    async def volume_down(self, delta: Optional[int] = None) -> BR.AudioVolume:
+        """Lower the volume by one step, or by delta."""
+        body: Dict[str, Any] = {} if delta is None else {"delta": delta}
+        return cast(
+            BR.AudioVolume,
+            await self._request("/audio/volume/decrement", "PUT", body),
+        )

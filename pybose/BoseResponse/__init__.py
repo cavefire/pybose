@@ -56,6 +56,10 @@ from .audio import (
     EqSelectProperties,
     EqSelect,
     AudioFormat,
+    MountOrientationProperties,
+    MountOrientation,
+    UpmixerSelectProperties,
+    UpmixerSelect,
 )
 from .content import (
     ContentItem,
@@ -298,4 +302,8 @@ __all__ = [
     "AdaptIQAction",
     "AdaptIQProperties",
     "AdaptIQStatus",
+    "MountOrientationProperties",
+    "MountOrientation",
+    "UpmixerSelectProperties",
+    "UpmixerSelect",
 ]

@@ -2,6 +2,7 @@
 
 from typing import List, Literal, Optional, TypedDict
 from .common import PersistenceValue, _StrEnum
+from .content import ContentItem
 
 
 # AudioVolume
@@ -128,3 +129,26 @@ class AudioFormat(TypedDict, total=False):
     channels: str
     format: str
     type: str  # e.g. AUDIO_FORMAT_UNKNOWN
+
+
+# /audio/mountOrientation (e.g. Smart Soundbar 300/600)
+class MountOrientationProperties(TypedDict, total=False):
+    supportedOrientations: List[str]
+
+
+class MountOrientation(TypedDict, total=False):
+    orientation: str
+    properties: MountOrientationProperties
+
+
+# /audio/upmixerSelect (e.g. Smart Soundbar 900)
+class UpmixerSelectProperties(TypedDict, total=False):
+    supportedValues: List[str]
+    supportedPersistence: List[PersistenceValue]
+
+
+class UpmixerSelect(TypedDict, total=False):
+    value: str
+    persistence: PersistenceValue
+    contentItem: ContentItem
+    properties: UpmixerSelectProperties
