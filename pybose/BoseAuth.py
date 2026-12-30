@@ -48,7 +48,9 @@ class BoseLoginError(BoseAuthError):
     """Signing in with email and password failed.
 
     Attributes:
-        step: The login step that failed ("authorize", "email", "password" or "confirm").
+        step: The login step that failed ("authorize", "email", "password", "link",
+            "confirm" or "token"). "link" means the account only has a social sign-in
+            (Google, Apple or Facebook), which is not supported.
         b2c_message: The message the Bose sign-in service gave, if any.
         page: For an unexpected page, what identifies it: its "api", "content" and "fields".
     """
@@ -415,12 +417,23 @@ class BoseAuth:
             if b2c_message:
                 message += f": {b2c_message}"
             return BoseLoginRejectedError(message, step, b2c_message, page)
+        if step == "link":
+            return BoseLoginError(
+                "Azure AD B2C login failed: this Bose account uses a social sign-in "
+                "(Google, Apple or Facebook), which is not supported. Create a "
+                "password for it: sign out of the Bose app, sign in with your email "
+                "address instead of the social button, and create a password when it "
+                "offers to.",
+                step,
+                b2c_message,
+                page,
+            )
         if step == "confirm":
             return BoseLoginError(
                 "Azure AD B2C login failed: Bose showed another sign-in page "
-                f"instead of finishing the login ({page}). Sign in once at "
-                "https://www.bose.com with the same account, complete what it "
-                "asks for, and try again.",
+                f"instead of finishing the login ({page}). Sign out of the Bose app, "
+                "sign in with the same email address and password, complete what it "
+                "asks for, and try again. Signing in at bose.com does not help.",
                 step,
                 b2c_message,
                 page,
@@ -552,6 +565,9 @@ class BoseAuth:
             csrf_token = self._extract_csrf_token(response.text) or csrf_token
             tx_param = self._extract_tx_param(response.text) or tx_param
 
+            fields = self._describe_b2c_page(response.text).get("fields", [])
+            social_only = "SocialExistsMessage" in fields and "password" not in fields
+
             # Step 4: Submit password
             self._login_failure = {"step": "password"}
             password_url = f"{base_url}/{tenant}/{policy}/SelfAsserted"
@@ -622,7 +638,9 @@ class BoseAuth:
                     if response.status_code == 200 and isinstance(response.text, str)
                     else None
                 )
-                self._login_failed("confirm", email, page=page)
+                self._login_failed(
+                    "link" if social_only else "confirm", email, page=page
+                )
                 return None
 
             # Step 6: Exchange code for tokens

@@ -801,6 +801,49 @@ def test_password_step_sends_the_prefilled_read_only_fields(password_page, expec
     assert list(password_post.kwargs["data"]) == list(expected)
 
 
+def _sa_page(content, *fields):
+    attributes = ", ".join(f'{{"ID": "{field}"}}' for field in fields)
+    return (
+        f'var SETTINGS = {{"remoteResource": "https://static.example/{content}",'
+        ' "api": "SelfAsserted", "csrf": "csrf-2"};\n'
+        f'var SA_FIELDS = {{"AttributeFields": [{attributes}]}};'
+    )
+
+
+@pytest.mark.parametrize(
+    ("email_step_page", "step", "hint"),
+    [
+        pytest.param(
+            _sa_page("accountLink.html", "SocialExistsMessage"),
+            "link",
+            "create a password",
+            id="social_only",
+        ),
+        pytest.param(
+            _sa_page("login.html", "readonlyLink", "readonlyEmail", "password"),
+            "confirm",
+            "Bose showed another sign-in page",
+            id="has_password",
+        ),
+    ],
+)
+def test_account_without_a_password_is_explained(email_step_page, step, hint):
+    """An account with only a social sign-in needs a password first (HA issue #153)."""
+    error = _login(
+        gets=[
+            _response(text=AUTHORIZE_PAGE),
+            _response(text=email_step_page),
+            _response(text=_sa_page("accountVerification.html", "emailVerificationControlMBI")),
+        ],
+        posts=[_response(json_body={"status": "200"}), _response(json_body={"status": "200"})],
+    )
+
+    assert error.step == step
+    assert hint in str(error)
+    assert error.page["fields"] == ["emailVerificationControlMBI"]
+    assert EMAIL not in str(error)
+
+
 EMPTY_CONTROL_TOKEN = {"access_token": "", "refresh_token": "", "bose_person_id": ""}
 
 
