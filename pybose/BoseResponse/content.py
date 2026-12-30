@@ -44,6 +44,20 @@ class Metadata(TypedDict, total=False):
     trackName: str
 
 
+# All statuses the speaker's player service defines.
+PlaybackStatus = Literal[
+    "PLAY",
+    "PAUSED",
+    "STOPPED",
+    "BUFFERING",
+    "CONNECTED",
+    "CONNECTING",
+    "DISCOVERABLE",
+    "DISCONNECTED",
+    "ERROR",
+]
+
+
 class State(TypedDict, total=False):
     canFavorite: bool
     canPause: bool
@@ -57,7 +71,7 @@ class State(TypedDict, total=False):
     quality: str
     repeat: str
     shuffle: str
-    status: str
+    status: PlaybackStatus
     timeIntoTrack: int
     timestamp: str
 

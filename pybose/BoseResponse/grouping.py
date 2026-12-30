@@ -6,13 +6,21 @@ from .common import _StrEnum
 
 # Active Groups
 class ProductStateEnum(_StrEnum):
+    """All states the speaker's grouping service defines."""
+
+    OFFLINE = "OFFLINE"
     WAITING = "WAITING"
+    JOINED = "JOINED"
+    DISABLED = "DISABLED"
+    JOINING = "JOINING"
     MASTER = "MASTER"
+    EXITING = "EXITING"
+    EXITED = "EXITED"  # left the group, but is still listed
 
 
 class ProductState(TypedDict):
     productId: str
-    status: str  # see ProductStateEnum; not exhaustive
+    status: str  # see ProductStateEnum
 
 
 class ProductRoleEnum(_StrEnum):
