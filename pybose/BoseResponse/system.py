@@ -1,6 +1,6 @@
 """System: info, power, timeouts, state, update, time zone, language, voice."""
 
-from typing import List, TypedDict
+from typing import List, Literal, TypedDict
 
 
 # SystemInfo
@@ -66,9 +66,22 @@ class SystemState(TypedDict):
     state: str
 
 
+# All statuses the speaker's update service defines.
+UpdateStatus = Literal[
+    "UP_TO_DATE",
+    "CHECKING_FOR_CLOUD_UPDATE",
+    "DOWNLOADING",
+    "INSTALLATION_PENDING",
+    "INSTALLING",
+    "ERROR",
+    "CHECKING_FOR_LOCAL_UPDATE",  # the default before the first check
+    "CANCEL_INSTALLATION_PENDING",
+]
+
+
 # /system/update/status
 class SystemUpdateStatus(TypedDict, total=False):
-    availableVersion: str
+    availableVersion: str  # "0.0.0" while no version is known
     bytesDownloaded: int
     bytesToDownload: int
     currentStatusTimestamp: str
@@ -78,9 +91,12 @@ class SystemUpdateStatus(TypedDict, total=False):
     localUpdate: bool
     pendingUpdate: bool
     percent: int
-    previousStatus: str
+    previousStatus: UpdateStatus
     previousStatusTimestamp: str
-    status: str  # e.g. UP_TO_DATE, CHECKING_FOR_CLOUD_UPDATE
+    status: UpdateStatus
+    currentVersion: str
+    errorMessage: str
+    guid: str
 
 
 # /system/timeZone
