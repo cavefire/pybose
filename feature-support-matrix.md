@@ -115,7 +115,7 @@ Endpoints supported on the newest firmware, out of all endpoints seen in that gr
 | `CAPS` | `/getZone` | ✅ | ✅ | ✅ |  | ✅ | ✅ | ✅ | ✅ | ✅ |  | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `CAPS` | `/removeZoneSlave` | ✅ | ✅ | ✅ |  | ✅ | ✅ | ✅ | ✅ | ✅ |  | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `CAPS` | `/setZone` | ✅ | ✅ | ✅ |  | ✅ | ✅ | ✅ | ✅ | ✅ |  | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| `CAPS` | `/startDiscoveryAdvertisement` |  |  | 🕘 |  | 🕘 | 🕘 |  |  | 🕘 |  |  | 🕘 |  |  |  | 🕘 |  |  | 🕘 |
+| `CAPS` | `/startDiscoveryAdvertisement` |  |  | 🕘 |  | 🕘 | 🕘 |  |  |  |  |  | 🕘 |  |  |  | 🕘 |  |  | 🕘 |
 | `CAPS` | `/system/sources` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `CAPS` | `/system/sources/status` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `Cast` | `/cast/settings` | ✅ | ✅ | ✅ |  | ✅ | ✅ | ✅ | ✅ | ✅ |  | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -133,8 +133,8 @@ Endpoints supported on the newest firmware, out of all endpoints seen in that gr
 | `DFService` | `/dfservice/diagitemregistration` | ✅ | ✅ | ✅ |  | ✅ | ✅ | ✅ | ✅ | ✅ |  | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `DFService` | `/dfservice/upload` | ✅ | ✅ | ✅ |  | ✅ | ✅ | ✅ | ✅ | ✅ |  | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `/featureFlag` | `/featureFlag/APServer` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| `/featureFlag` | `/featureFlag/bluetooth` |  |  | 🕘 |  | 🕘 | 🕘 |  |  | 🕘 |  |  | 🕘 |  |  |  | 🕘 |  |  | 🕘 |
-| `/featureFlag` | `/featureFlag/diagfileservice` |  |  | 🕘 |  | 🕘 | 🕘 |  |  | 🕘 |  |  | 🕘 |  |  |  | 🕘 |  |  | 🕘 |
+| `/featureFlag` | `/featureFlag/bluetooth` |  |  | 🕘 |  | 🕘 | 🕘 |  |  |  |  |  | 🕘 |  |  |  | 🕘 |  |  | 🕘 |
+| `/featureFlag` | `/featureFlag/diagfileservice` |  |  | 🕘 |  | 🕘 | 🕘 |  |  |  |  |  | 🕘 |  |  |  | 🕘 |  |  | 🕘 |
 | `FrontDoor` | `/network/ping` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `FrontDoor` | `/subscription` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `FrontDoor` | `/system/capabilities` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -256,7 +256,7 @@ Endpoints supported on the newest firmware, out of all endpoints seen in that gr
 | `Unknown` | `/productDiscovery/info` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `Unknown` | `/proxy/accessories/challenge` |  |  |  |  |  |  |  |  |  |  | ✅ |  |  |  |  |  |  | ✅ |  |
 | `Unknown` | `/setup/startSelfSetup` |  |  |  |  |  |  |  |  |  |  | ✅ |  |  |  |  |  |  | ✅ |  |
-| `Unknown` | `/voice/introspect` |  |  | 🕘 |  | 🕘 | 🕘 |  |  | 🕘 |  |  | 🕘 |  |  |  | 🕘 |  |  | 🕘 |
+| `Unknown` | `/voice/introspect` |  |  | 🕘 |  | 🕘 | 🕘 |  |  |  |  |  | 🕘 |  |  |  | 🕘 |  |  | 🕘 |
 | `Unknown` | `/xapp/introspect` | ✅ | ✅ | ✅ |  | ✅ | ✅ | ✅ | ✅ | ✅ |  | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `Unknown` | `/xapp/status` | ✅ | ✅ | ✅ |  | ✅ | ✅ | ✅ | ✅ | ✅ |  | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `Update` | `/system/update/status` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
